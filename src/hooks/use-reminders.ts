@@ -67,7 +67,8 @@ export function useReminders(data: SavedData | null) {
     let active = true;
     let schedule: ScheduledReminder[];
     try {
-      schedule = reminderSchedule(data, today, checkedAt);
+      // Always the real clock: checkedAt only says when to re-plan, and may be older than this run.
+      schedule = reminderSchedule(data, today, new Date());
     } catch (reason) {
       setError(`Couldn't plan reminders (${errorText(reason)}).`);
       return;
