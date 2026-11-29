@@ -13,9 +13,9 @@ import { useReminders } from '@/hooks/use-reminders';
 import { useSavedData } from '@/hooks/use-saved-data';
 import { useToday } from '@/hooks/use-today';
 import { demoData } from '@/lib/demo';
+import { displayAmount, displayNaira } from '@/lib/display';
 import { setExchangeRate } from '@/lib/forms';
-import { chargeLabel, cycleLabel, formatAmount } from '@/lib/labels';
-import { formatNaira } from '@/lib/money';
+import { chargeLabel, cycleLabel } from '@/lib/labels';
 import type { SavedData } from '@/lib/subscriptions';
 import { type Summary, summarize } from '@/lib/summary';
 
@@ -50,6 +50,7 @@ export default function HomeScreen() {
             <ReminderCard
               status={reminders.status}
               next={reminders.next}
+              today={reminders.today}
               error={reminders.error}
               onTurnOn={reminders.turnOn}
             />
@@ -106,7 +107,7 @@ function Overview({
         <ThemedText type="small" themeColor="textSecondary">
           Every month
         </ThemedText>
-        <ThemedText type="subtitle">{formatNaira(summary.totalMonthlyKobo)}</ThemedText>
+        <ThemedText type="subtitle">{displayNaira(summary.totalMonthlyKobo)}</ThemedText>
         {summary.missingRate && (
           <ThemedText type="small" themeColor="textSecondary">
             Not counting {leftOut} dollar {leftOut === 1 ? 'subscription' : 'subscriptions'}. Add an exchange
@@ -136,14 +137,17 @@ function Overview({
                 </View>
                 <View style={[styles.rowSide, styles.rowRight]}>
                   <ThemedText>
-                    {formatAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
+                    {displayAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
                   </ThemedText>
                   {showMonthly && row.monthlyKobo !== null && (
                     <ThemedText type="small" themeColor="textSecondary">
-                      ≈ {formatNaira(row.monthlyKobo)} a month
+                      ≈ {displayNaira(row.monthlyKobo)} a month
                     </ThemedText>
                   )}
                 </View>
+                <ThemedText themeColor="textSecondary" style={styles.chevron}>
+                  ›
+                </ThemedText>
               </ThemedView>
             </Pressable>
           </Link>
@@ -215,6 +219,12 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   rowRight: {
+    flexGrow: 1,
     alignItems: 'flex-end',
+  },
+  chevron: {
+    alignSelf: 'center',
+    fontSize: 24,
+    lineHeight: 28,
   },
 });

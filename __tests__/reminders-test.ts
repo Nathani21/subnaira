@@ -28,7 +28,7 @@ describe('planReminders', () => {
       date: '2026-12-14',
       chargeDate: '2026-12-15',
       title: 'DStv Compact renews tomorrow',
-      body: '₦19,000.00',
+      body: '₦19,000',
     });
   });
 
@@ -102,7 +102,7 @@ describe('planReminders', () => {
 
   it('shows the Naira amount for a dollar subscription when a rate is set', () => {
     const netflix = sub({ name: 'Netflix', amount: 1549, currency: 'USD' });
-    expect(planReminders(withSubs([netflix], 150_000), '2026-11-29', 1)[0].body).toBe('$15.49 (about ₦23,235.00)');
+    expect(planReminders(withSubs([netflix], 150_000), '2026-11-29', 1)[0].body).toBe('$15.49 (about ₦23,235)');
   });
 
   it('shows only the dollar amount when no rate is set', () => {

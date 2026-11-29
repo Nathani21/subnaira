@@ -100,5 +100,5 @@ export function useReminders(data: SavedData | null) {
     }
   }, []);
 
-  return { status, next, error, turnOn };
+  return { status, next, today, error, turnOn };
 }

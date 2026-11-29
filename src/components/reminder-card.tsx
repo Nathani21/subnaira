@@ -5,17 +5,21 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import type { ReminderStatus } from '@/data/notifications';
+import type { IsoDate } from '@/lib/dates';
+import { friendlyDate } from '@/lib/display';
 import { REMINDER_HOUR, type ScheduledReminder } from '@/lib/reminders';
 
 /** Shows whether renewal reminders are on, the next one, and a button to turn them on. */
 export function ReminderCard({
   status,
   next,
+  today,
   error,
   onTurnOn,
 }: {
   status: ReminderStatus | 'checking';
   next: ScheduledReminder | null;
+  today: IsoDate;
   error: string | null;
   onTurnOn: () => void;
 }) {
@@ -31,9 +35,15 @@ export function ReminderCard({
       {status === 'on' && (
         <>
           <ThemedText>On: the day before each charge, at {time}.</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {next === null ? 'Nothing coming up yet.' : `Next: ${next.title}, on ${next.date} at ${time}.`}
-          </ThemedText>
+          {next === null ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Nothing coming up yet.
+            </ThemedText>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              Next reminder: {friendlyDate(next.date, today)} at {time}, “{next.title}”.
+            </ThemedText>
+          )}
         </>
       )}
       {status === 'off' && (
