@@ -4,9 +4,11 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RateCard } from '@/components/rate-card';
+import { ReminderCard } from '@/components/reminder-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useReminders } from '@/hooks/use-reminders';
 import { useSavedData } from '@/hooks/use-saved-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
@@ -20,6 +22,7 @@ import { type Summary, summarize } from '@/lib/summary';
 export default function HomeScreen() {
   const { state, save } = useSavedData();
   const theme = useTheme();
+  const reminders = useReminders(state.status === 'ready' ? state.data : null);
 
   return (
     <ThemedView style={styles.container}>
@@ -46,6 +49,14 @@ export default function HomeScreen() {
               data={state.data}
               onTryDemo={() => save(demoData())}
               onSaveRate={(rate) => save(setExchangeRate(state.data, rate))}
+            />
+          )}
+          {state.status === 'ready' && (
+            <ReminderCard
+              status={reminders.status}
+              next={reminders.next}
+              error={reminders.error}
+              onTurnOn={reminders.turnOn}
             />
           )}
         </ScrollView>

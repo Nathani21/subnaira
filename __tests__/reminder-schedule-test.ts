@@ -1,0 +1,82 @@
+import { atHour, type Reminder, REMINDER_HOUR, reminderSchedule } from '../src/lib/reminders';
+import { emptySavedData, type Subscription } from '../src/lib/subscriptions';
+
+const reminder = (date: string, subscriptionId = 'sub-1'): Reminder => ({
+  subscriptionId,
+  date,
+  chargeDate: date,
+  title: 'Netflix renews tomorrow',
+  body: '$15.49',
+});
+
+describe('atHour', () => {
+  it('sets the time on the reminder day, local time', () => {
+    const [scheduled] = atHour([reminder('2026-12-14')], new Date(2026, 10, 29, 8), 9);
+    expect(scheduled.at.getTime()).toBe(new Date(2026, 11, 14, 9, 0, 0, 0).getTime());
+  });
+
+  it('keeps the reminder details', () => {
+    const [scheduled] = atHour([reminder('2026-12-14')], new Date(2026, 10, 29), 9);
+    expect(scheduled.title).toBe('Netflix renews tomorrow');
+    expect(scheduled.subscriptionId).toBe('sub-1');
+  });
+
+  it('keeps a reminder later today', () => {
+    expect(atHour([reminder('2026-11-29')], new Date(2026, 10, 29, 8, 59), 9)).toHaveLength(1);
+  });
+
+  it('drops a reminder whose moment has passed', () => {
+    expect(atHour([reminder('2026-11-29')], new Date(2026, 10, 29, 9, 0), 9)).toHaveLength(0);
+    expect(atHour([reminder('2026-11-29')], new Date(2026, 10, 29, 15), 9)).toHaveLength(0);
+  });
+
+  it('keeps the order and drops only past ones', () => {
+    const list = [reminder('2026-11-29', 'a'), reminder('2026-11-30', 'b'), reminder('2026-12-01', 'c')];
+    expect(atHour(list, new Date(2026, 10, 29, 12), 9).map((r) => r.subscriptionId)).toEqual(['b', 'c']);
+  });
+
+  it.each([[0], [23]])('accepts hour %i', (hour) => {
+    const [scheduled] = atHour([reminder('2026-12-14')], new Date(2026, 10, 29), hour);
+    expect(scheduled.at.getHours()).toBe(hour);
+  });
+
+  it.each([
+    ['negative', -1],
+    ['24', 24],
+    ['fractional', 9.5],
+    ['NaN', Number.NaN],
+  ])('rejects a %s hour', (_name, hour) => {
+    expect(() => atHour([], new Date(2026, 10, 29), hour)).toThrow(RangeError);
+  });
+
+  it('rejects an invalid now', () => {
+    expect(() => atHour([], new Date(Number.NaN), 9)).toThrow(RangeError);
+  });
+});
+
+describe('reminderSchedule', () => {
+  const dstv: Subscription = {
+    id: 'sub-1',
+    name: 'DStv Compact',
+    amount: 1_900_000,
+    currency: 'NGN',
+    cycle: 'monthly',
+    firstCharge: '2026-01-15',
+  };
+
+  it(`reminds the day before at ${REMINDER_HOUR}:00`, () => {
+    const data = { ...emptySavedData(), subscriptions: [dstv] };
+    const [scheduled] = reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 12));
+    expect(scheduled.title).toBe('DStv Compact renews tomorrow');
+    expect(scheduled.at.getTime()).toBe(new Date(2026, 11, 14, REMINDER_HOUR).getTime());
+  });
+
+  it('skips a reminder due earlier today', () => {
+    const data = { ...emptySavedData(), subscriptions: [dstv] };
+    expect(reminderSchedule(data, '2026-12-14', new Date(2026, 11, 14, REMINDER_HOUR + 1))).toEqual([]);
+  });
+
+  it('schedules nothing when there are no subscriptions', () => {
+    expect(reminderSchedule(emptySavedData(), '2026-11-29', new Date(2026, 10, 29))).toEqual([]);
+  });
+});

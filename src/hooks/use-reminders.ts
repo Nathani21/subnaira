@@ -1,0 +1,88 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+
+import { askForReminders, getReminderStatus, type ReminderStatus, scheduleReminders } from '@/data/notifications';
+import { useToday } from '@/hooks/use-today';
+import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
+import type { SavedData } from '@/lib/subscriptions';
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown error';
+}
+
+/**
+ * Keeps the phone's scheduled reminders in step with the saved data, once the user has allowed them.
+ *
+ * @param data - The saved data, or null while it isn't available.
+ * @returns The permission status ('checking' until known), the next reminder, any error, and `turnOn`.
+ */
+export function useReminders(data: SavedData | null) {
+  const today = useToday();
+  const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
+  const [next, setNext] = useState<ScheduledReminder | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Checked on every focus, so turning notifications on in the phone's settings shows up on return.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getReminderStatus().then(
+        (value) => {
+          if (active) {
+            setStatus(value);
+          }
+        },
+        (reason: unknown) => {
+          if (active) {
+            setStatus('off');
+            setError(`Couldn't check notification settings (${errorText(reason)}).`);
+          }
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  useEffect(() => {
+    if (status !== 'on' || data === null) {
+      return;
+    }
+    let active = true;
+    let schedule: ScheduledReminder[];
+    try {
+      schedule = reminderSchedule(data, today, new Date());
+    } catch (reason) {
+      setError(`Couldn't plan reminders (${errorText(reason)}).`);
+      return;
+    }
+    scheduleReminders(schedule).then(
+      () => {
+        if (active) {
+          setNext(schedule[0] ?? null);
+          setError(null);
+        }
+      },
+      (reason: unknown) => {
+        if (active) {
+          setError(`Couldn't schedule reminders (${errorText(reason)}).`);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [status, data, today]);
+
+  const turnOn = useCallback(async () => {
+    try {
+      setStatus(await askForReminders());
+      setError(null);
+    } catch (reason) {
+      setError(`Couldn't turn on reminders (${errorText(reason)}).`);
+    }
+  }, []);
+
+  return { status, next, error, turnOn };
+}

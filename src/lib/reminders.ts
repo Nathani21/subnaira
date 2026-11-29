@@ -100,3 +100,55 @@ export function planReminders(data: SavedData, today: IsoDate, daysBefore: numbe
   const reminders = planned.map((item) => item.reminder);
   return reminders.slice(0, MAX_REMINDERS);
 }
+
+
+/** A planned reminder with the exact moment to show it. */
+export interface ScheduledReminder extends Reminder {
+  at: Date;
+}
+
+/** How many days ahead of a charge the app reminds (for now; a setting later). */
+export const REMINDER_DAYS_BEFORE = 1;
+
+/** The hour of the day reminders appear, phone's local time (9 = 9:00 am). */
+export const REMINDER_HOUR = 9;
+
+/**
+ * Gives each reminder its exact moment (its day at `hour`:00, phone's local time) and drops any
+ * whose moment has already passed.
+ *
+ * @param reminders - Reminders from `planReminders`.
+ * @param now - The current moment.
+ * @param hour - Hour of the day, a whole number from 0 to 23.
+ * @returns The reminders still to come, in the same order, each with `at`.
+ * @throws RangeError if `now` is not a valid date or `hour` is out of range.
+ */
+export function atHour(reminders: readonly Reminder[], now: Date, hour: number): ScheduledReminder[] {
+  if (Number.isNaN(now.getTime())) {
+    throw new RangeError('now must be a valid date');
+  }
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+    throw new RangeError('hour must be a whole number from 0 to 23');
+  }
+  return reminders.flatMap((reminder) => {
+    const [year, month, day] = reminder.date.split('-').map(Number);
+    const at = new Date(0);
+    // Local time on purpose: reminders follow the phone's clock. setFullYear so years are never 19xx.
+    at.setFullYear(year, month - 1, day);
+    at.setHours(hour, 0, 0, 0);
+    return at.getTime() > now.getTime() ? [{ ...reminder, at }] : [];
+  });
+}
+
+/**
+ * Everything the app should schedule right now: the reminder plan at `REMINDER_DAYS_BEFORE` days,
+ * shown at `REMINDER_HOUR`, without any whose moment has passed.
+ *
+ * @param data - The saved data.
+ * @param today - Today's date, "YYYY-MM-DD".
+ * @param now - The current moment.
+ * @returns Reminders to schedule, soonest first.
+ */
+export function reminderSchedule(data: SavedData, today: IsoDate, now: Date): ScheduledReminder[] {
+  return atHour(planReminders(data, today, REMINDER_DAYS_BEFORE), now, REMINDER_HOUR);
+}
