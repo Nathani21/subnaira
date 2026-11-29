@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
+import { AppButton } from '@/components/app-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import type { ReminderStatus } from '@/data/notifications';
-import { useTheme } from '@/hooks/use-theme';
 import { REMINDER_HOUR, type ScheduledReminder } from '@/lib/reminders';
 
 /** Shows whether renewal reminders are on, the next one, and a button to turn them on. */
@@ -19,7 +19,6 @@ export function ReminderCard({
   error: string | null;
   onTurnOn: () => void;
 }) {
-  const theme = useTheme();
   if (status === 'checking') {
     return null;
   }
@@ -40,15 +39,7 @@ export function ReminderCard({
       {status === 'off' && (
         <>
           <ThemedText>Get a reminder the day before each charge, at {time}.</ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onTurnOn}
-            style={({ pressed }) => [
-              styles.button,
-              { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
-            ]}>
-            <ThemedText type="smallBold">Turn on reminders</ThemedText>
-          </Pressable>
+          <AppButton label="Turn on reminders" onPress={onTurnOn} variant="primary" />
         </>
       )}
       {status === 'blocked' && (
@@ -69,12 +60,5 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Spacing.four,
     gap: Spacing.two,
-  },
-  button: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.four,
-    marginTop: Spacing.one,
   },
 });

@@ -15,6 +15,10 @@ export const Colors = {
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
     error: '#b91c1c',
+    /** Brand green for the main action and selected choices. White text on it: 5.0 : 1. */
+    accent: '#15803d',
+    /** Text and icons drawn on `accent`. */
+    onAccent: '#ffffff',
   },
   dark: {
     text: '#ffffff',
@@ -23,6 +27,8 @@ export const Colors = {
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
     error: '#f87171',
+    accent: '#15803d',
+    onAccent: '#ffffff',
   },
 } as const;
 

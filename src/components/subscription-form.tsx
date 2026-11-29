@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
+import { AppButton } from '@/components/app-button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -161,16 +162,16 @@ export function SubscriptionForm({
       )}
 
       <View style={styles.buttons}>
-        <FormButton label={saving ? 'Saving…' : 'Save'} onPress={submit} disabled={saving} />
-        <FormButton label="Cancel" onPress={onCancel} disabled={saving} />
+        <AppButton label={saving ? 'Saving…' : 'Save'} onPress={submit} disabled={saving} variant="primary" />
+        <AppButton label="Cancel" onPress={onCancel} disabled={saving} />
       </View>
 
       {onDelete !== undefined && (
-        <FormButton
+        <AppButton
           label={confirmingDelete ? 'Tap again to delete' : 'Delete subscription'}
           onPress={remove}
           disabled={saving}
-          danger
+          variant="danger"
         />
       )}
     </View>
@@ -243,45 +244,18 @@ function ChoiceRow<T extends string>({
             style={({ pressed }) => [
               styles.choice,
               {
-                borderColor: theme.backgroundSelected,
-                backgroundColor: selected ? theme.backgroundSelected : 'transparent',
+                borderColor: selected ? theme.accent : theme.backgroundSelected,
+                backgroundColor: selected ? theme.accent : 'transparent',
                 opacity: pressed ? 0.7 : 1,
               },
             ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'}>{option.label}</ThemedText>
+            <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'onAccent' : undefined}>
+              {option.label}
+            </ThemedText>
           </Pressable>
         );
       })}
     </View>
-  );
-}
-
-function FormButton({
-  label,
-  onPress,
-  disabled,
-  danger = false,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled: boolean;
-  danger?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: theme.backgroundSelected, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 },
-      ]}>
-      <ThemedText type="smallBold" themeColor={danger ? 'error' : undefined}>
-        {label}
-      </ThemedText>
-    </Pressable>
   );
 }
 
@@ -313,11 +287,5 @@ const styles = StyleSheet.create({
   buttons: {
     flexDirection: 'row',
     gap: Spacing.two,
-  },
-  button: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.four,
   },
 });
