@@ -6,7 +6,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Root layout: theme, splash overlay, and a Stack holding the tabs (and, later, modal screens). */
+/** Root layout: theme, splash overlay, and a Stack holding the tabs and modal screens. */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
@@ -14,6 +14,7 @@ export default function RootLayout() {
       <AnimatedSplashOverlay />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="subscription" options={{ presentation: 'modal', title: 'Add subscription' }} />
       </Stack>
     </ThemeProvider>
   );

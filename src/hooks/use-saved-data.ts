@@ -17,7 +17,8 @@ function errorText(error: unknown): string {
 /**
  * Loads the app's saved data every time the screen comes into view, and saves changes.
  *
- * @returns The current state, and `save` to replace the saved data.
+ * @returns The current state, and `save` to replace the saved data. `save` resolves to `true` when
+ * the data was written, or `false` when it failed (the state then holds the error message).
  */
 export function useSavedData() {
   const [state, setState] = useState<SavedDataState>({ status: 'loading' });
@@ -47,12 +48,14 @@ export function useSavedData() {
     }, []),
   );
 
-  const save = useCallback(async (data: SavedData) => {
+  const save = useCallback(async (data: SavedData): Promise<boolean> => {
     try {
       await saveData(data);
       setState({ status: 'ready', data });
+      return true;
     } catch (error) {
       setState({ status: 'error', message: `Couldn't save your changes (${errorText(error)}).` });
+      return false;
     }
   }, []);
 
