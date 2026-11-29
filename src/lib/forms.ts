@@ -126,3 +126,15 @@ export function upsertSubscription(data: SavedData, subscription: Subscription):
 export function removeSubscription(data: SavedData, id: string): SavedData {
   return { ...data, subscriptions: data.subscriptions.filter((item) => item.id !== id) };
 }
+
+
+/**
+ * Sets the ₦/$ exchange rate used for dollar subscriptions. Never changes `data` itself.
+ *
+ * @param data - The current saved data.
+ * @param rateKoboPerDollar - Kobo per dollar (from `parseRate`), or null to clear it.
+ * @returns New saved data.
+ */
+export function setExchangeRate(data: SavedData, rateKoboPerDollar: number | null): SavedData {
+  return { ...data, rateKoboPerDollar };
+}
