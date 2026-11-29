@@ -1,0 +1,125 @@
+import { MAX_DAYS_BEFORE, MAX_REMINDERS, planReminders } from '../src/lib/reminders';
+import { emptySavedData, type SavedData, type Subscription } from '../src/lib/subscriptions';
+
+const sub = (overrides: Partial<Subscription>): Subscription => ({
+  id: 'sub-1',
+  name: 'DStv Compact',
+  amount: 1_900_000,
+  currency: 'NGN',
+  cycle: 'monthly',
+  firstCharge: '2026-01-15',
+  ...overrides,
+});
+
+const withSubs = (subscriptions: Subscription[], rateKoboPerDollar: number | null = null): SavedData => ({
+  ...emptySavedData(),
+  rateKoboPerDollar,
+  subscriptions,
+});
+
+describe('planReminders', () => {
+  it('plans nothing when there are no subscriptions', () => {
+    expect(planReminders(emptySavedData(), '2026-11-29', 1)).toEqual([]);
+  });
+
+  it('reminds the day before the next charge', () => {
+    expect(planReminders(withSubs([sub({})]), '2026-11-29', 1)).toEqual([
+      {
+        subscriptionId: 'sub-1',
+        date: '2026-12-14',
+        chargeDate: '2026-12-15',
+        title: 'DStv Compact renews tomorrow',
+        body: '₦19,000.00',
+      },
+    ]);
+  });
+
+  it.each([
+    [0, 'renews today', '2026-12-15'],
+    [1, 'renews tomorrow', '2026-12-14'],
+    [3, 'renews in 3 days', '2026-12-12'],
+    [7, 'renews in 7 days', '2026-12-08'],
+  ])('with %i days of warning says "%s" on %s', (daysBefore, phrase, date) => {
+    const [reminder] = planReminders(withSubs([sub({})]), '2026-11-29', daysBefore);
+    expect(reminder.title).toBe(`DStv Compact ${phrase}`);
+    expect(reminder.date).toBe(date);
+  });
+
+  it('keeps a reminder that falls today', () => {
+    const [reminder] = planReminders(withSubs([sub({})]), '2026-12-14', 1);
+    expect(reminder.date).toBe('2026-12-14');
+    expect(reminder.chargeDate).toBe('2026-12-15');
+  });
+
+  it('moves to the following charge when this one is too close', () => {
+    const [reminder] = planReminders(withSubs([sub({})]), '2026-12-15', 1);
+    expect(reminder.chargeDate).toBe('2027-01-15');
+    expect(reminder.date).toBe('2027-01-14');
+  });
+
+  it('handles a weekly charge with a full week of warning', () => {
+    const weekly = sub({ cycle: 'weekly', firstCharge: '2026-11-30' });
+    const [reminder] = planReminders(withSubs([weekly]), '2026-11-29', 7);
+    expect(reminder.chargeDate).toBe('2026-12-07');
+    expect(reminder.date).toBe('2026-11-30');
+  });
+
+  it('crosses month and year ends', () => {
+    const [reminder] = planReminders(withSubs([sub({ firstCharge: '2026-01-01' })]), '2026-12-02', 3);
+    expect(reminder.chargeDate).toBe('2027-01-01');
+    expect(reminder.date).toBe('2026-12-29');
+  });
+
+  it('handles a leap day', () => {
+    const [reminder] = planReminders(withSubs([sub({ firstCharge: '2028-03-01', cycle: 'yearly' })]), '2028-02-01', 1);
+    expect(reminder.date).toBe('2028-02-29');
+  });
+
+  it('shows the Naira amount for a dollar subscription when a rate is set', () => {
+    const netflix = sub({ name: 'Netflix', amount: 1549, currency: 'USD' });
+    expect(planReminders(withSubs([netflix], 150_000), '2026-11-29', 1)[0].body).toBe('$15.49 (about ₦23,235.00)');
+  });
+
+  it('shows only the dollar amount when no rate is set', () => {
+    const netflix = sub({ name: 'Netflix', amount: 1549, currency: 'USD' });
+    expect(planReminders(withSubs([netflix]), '2026-11-29', 1)[0].body).toBe('$15.49');
+  });
+
+  it('sorts soonest first, then by name', () => {
+    const data = withSubs([
+      sub({ id: 'c', name: 'Spotify', firstCharge: '2026-01-20' }),
+      sub({ id: 'b', name: 'Netflix', firstCharge: '2026-01-15' }),
+      sub({ id: 'a', name: 'Apple', firstCharge: '2026-01-15' }),
+    ]);
+    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['a', 'b', 'c']);
+  });
+
+  it(`keeps only the soonest ${MAX_REMINDERS}`, () => {
+    const many = Array.from({ length: MAX_REMINDERS + 5 }, (_, i) =>
+      sub({ id: `s${i}`, name: `Sub ${String(i).padStart(3, '0')}`, firstCharge: `2026-01-${String((i % 28) + 1).padStart(2, '0')}` }),
+    );
+    const plan = planReminders(withSubs(many), '2026-11-29', 0);
+    expect(plan).toHaveLength(MAX_REMINDERS);
+    expect(plan.every((r, i) => i === 0 || plan[i - 1].date <= r.date)).toBe(true);
+  });
+
+  it('does not change the saved data', () => {
+    const data = withSubs([sub({})]);
+    const before = JSON.stringify(data);
+    planReminders(data, '2026-11-29', 1);
+    expect(JSON.stringify(data)).toBe(before);
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['too many', MAX_DAYS_BEFORE + 1],
+    ['NaN', Number.NaN],
+  ])('rejects a %s number of days', (_name, daysBefore) => {
+    expect(() => planReminders(emptySavedData(), '2026-11-29', daysBefore)).toThrow(RangeError);
+  });
+
+  it.each([['2026-02-30'], ['29/11/2026'], ['']])('rejects today as %p', (today) => {
+    expect(() => planReminders(emptySavedData(), today, 1)).toThrow(RangeError);
+  });
+});

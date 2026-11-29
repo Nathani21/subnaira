@@ -1,0 +1,88 @@
+import { toKobo } from './currency';
+import { type IsoDate, isIsoDate, nextChargeDate } from './dates';
+import { formatAmount } from './labels';
+import { formatNaira } from './money';
+import type { SavedData, Subscription } from './subscriptions';
+
+/** One reminder to show on a given day. The app picks the time of day when it schedules it. */
+export interface Reminder {
+  subscriptionId: string;
+  /** The day to show the reminder, "YYYY-MM-DD". */
+  date: IsoDate;
+  /** The charge it warns about, "YYYY-MM-DD". */
+  chargeDate: IsoDate;
+  title: string;
+  body: string;
+}
+
+/** Most reminders planned at once. iPhones keep at most 64 scheduled notifications per app. */
+export const MAX_REMINDERS = 60;
+
+/** Most days of warning allowed. A week keeps every reminder before the charge it is about. */
+export const MAX_DAYS_BEFORE = 7;
+
+/** Moves a valid "YYYY-MM-DD" date by whole days (negative goes back). */
+function addDays(date: IsoDate, days: number): IsoDate {
+  const [year, month, day] = date.split('-').map(Number);
+  const moved = new Date(0);
+  // setUTCFullYear, not Date.UTC, so years are never treated as 19xx.
+  moved.setUTCFullYear(year, month - 1, day + days);
+  const y = String(moved.getUTCFullYear()).padStart(4, '0');
+  const m = String(moved.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(moved.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function whenText(daysBefore: number): string {
+  if (daysBefore === 0) {
+    return 'renews today';
+  }
+  if (daysBefore === 1) {
+    return 'renews tomorrow';
+  }
+  return `renews in ${daysBefore} days`;
+}
+
+function bodyText(subscription: Subscription, rateKoboPerDollar: number | null): string {
+  const amount = formatAmount(subscription.amount, subscription.currency);
+  if (subscription.currency === 'USD' && rateKoboPerDollar !== null) {
+    const naira = formatNaira(toKobo(subscription.amount, 'USD', rateKoboPerDollar));
+    return `${amount} (about ${naira})`;
+  }
+  return amount;
+}
+
+/**
+ * Works out the next reminder for each subscription: `daysBefore` days ahead of its next charge.
+ * If that day has already passed, the reminder is for the charge after.
+ *
+ * @param data - The saved data.
+ * @param today - Today's date, "YYYY-MM-DD".
+ * @param daysBefore - Days of warning, a whole number from 0 (on the day) to `MAX_DAYS_BEFORE`.
+ * @returns Reminders from today onwards, soonest first (ties by name), at most `MAX_REMINDERS`.
+ * @throws RangeError if `today` is not a valid date or `daysBefore` is out of range.
+ */
+export function planReminders(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
+  if (!isIsoDate(today)) {
+    throw new RangeError('today must be a real date as YYYY-MM-DD');
+  }
+  if (!Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_DAYS_BEFORE) {
+    throw new RangeError(`daysBefore must be a whole number from 0 to ${MAX_DAYS_BEFORE}`);
+  }
+  const reminders = data.subscriptions.map((subscription): Reminder => {
+    let chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, today);
+    // Charges are at least 7 days apart, so one step is always enough.
+    if (addDays(chargeDate, -daysBefore) < today) {
+      chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, addDays(chargeDate, 1));
+    }
+    return {
+      subscriptionId: subscription.id,
+      date: addDays(chargeDate, -daysBefore),
+      chargeDate,
+      title: `${subscription.name} ${whenText(daysBefore)}`,
+      body: bodyText(subscription, data.rateKoboPerDollar),
+    };
+  });
+  reminders.sort((a, b) => (a.date === b.date ? a.title.localeCompare(b.title) : a.date < b.date ? -1 : 1));
+  return reminders.slice(0, MAX_REMINDERS);
+}
