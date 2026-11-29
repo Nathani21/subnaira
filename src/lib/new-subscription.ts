@@ -1,5 +1,6 @@
 import type { IsoDate } from './dates';
 import type { SubscriptionDraft } from './forms';
+import type { SavedData } from './subscriptions';
 
 /**
  * A blank add form: Naira, monthly, first charge today.
@@ -44,4 +45,21 @@ export function newSubscriptionId(taken: readonly string[], now: number, random:
     }
   }
   throw new RangeError('Could not make an unused id');
+}
+
+/**
+ * Makes an id for a new subscription in `data`, avoiding every id already saved there.
+ *
+ * @param data - The current saved data.
+ * @param now - The current time in milliseconds (`Date.now()`).
+ * @param random - Returns a number from 0 up to (not including) 1 (`Math.random`).
+ * @returns A new id.
+ * @throws RangeError in the same cases as `newSubscriptionId`.
+ */
+export function newIdFor(data: SavedData, now: number, random: () => number): string {
+  return newSubscriptionId(
+    data.subscriptions.map((item) => item.id),
+    now,
+    random,
+  );
 }

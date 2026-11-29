@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,12 +19,26 @@ import { type Summary, summarize } from '@/lib/summary';
 
 export default function HomeScreen() {
   const { state, save } = useSavedData();
+  const theme = useTheme();
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle">Subscriptions</ThemedText>
+          <View style={styles.header}>
+            <ThemedText type="subtitle">Subscriptions</ThemedText>
+            <Link href="/subscription" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add a subscription"
+                style={({ pressed }) => [
+                  styles.headerButton,
+                  { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
+                ]}>
+                <ThemedText type="smallBold">+ Add</ThemedText>
+              </Pressable>
+            </Link>
+          </View>
           {state.status === 'loading' && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
           {state.status === 'error' && <Problem message={state.message} />}
           {state.status === 'ready' && (
@@ -131,7 +146,7 @@ function EmptyState({ onTryDemo }: { onTryDemo: () => void }) {
     <ThemedView type="backgroundElement" style={styles.card}>
       <ThemedText>No subscriptions yet.</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Load some examples to see how it works.
+        Tap + Add to add your first one, or load some examples to see how it works.
       </ThemedText>
       <Pressable
         accessibilityRole="button"
@@ -172,6 +187,17 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
     paddingBottom: BottomTabInset + Spacing.three,
     gap: Spacing.three,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  headerButton: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.four,
   },
   card: {
     padding: Spacing.four,
