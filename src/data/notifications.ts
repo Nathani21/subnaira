@@ -83,19 +83,29 @@ export function scheduleReminders(reminders: readonly ScheduledReminder[]): Prom
   const run = queue.then(async () => {
     await setUpOnce();
     await Notifications.cancelAllScheduledNotificationsAsync();
+    // Each reminder is scheduled on its own, so one failure doesn't stop the rest.
+    const failures: unknown[] = [];
     for (const reminder of reminders) {
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: reminder.title,
-          body: reminder.body,
-          data: { subscriptionId: reminder.subscriptionId },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminder.at,
-          ...(channelId === undefined ? {} : { channelId }),
-        },
-      });
+      try {
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: reminder.title,
+            body: reminder.body,
+            data: { subscriptionId: reminder.subscriptionId },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: reminder.at,
+            ...(channelId === undefined ? {} : { channelId }),
+          },
+        });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      const first = failures[0] instanceof Error ? failures[0].message : String(failures[0]);
+      throw new Error(`${failures.length} of ${reminders.length} reminders couldn't be scheduled: ${first}`);
     }
   });
   queue = run.catch(() => undefined);
