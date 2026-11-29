@@ -34,16 +34,23 @@ export function parseAmount(text: string): Parsed<number> {
   return { ok: true, value };
 }
 
+/** Highest rate accepted: ₦1,000,000 per dollar. Anything above is almost certainly a typo (extra zeros). */
+export const MAX_RATE_KOBO_PER_DOLLAR = 100_000_000;
+
 /**
  * Turns a typed exchange rate (Naira per dollar) into kobo per dollar.
  *
  * @param text - What the user typed, e.g. "1,550.50".
- * @returns Kobo per dollar (155050), or a message saying what to fix. Zero is not a valid rate.
+ * @returns Kobo per dollar (155050), or a message saying what to fix. Zero and rates above
+ * `MAX_RATE_KOBO_PER_DOLLAR` are rejected.
  */
 export function parseRate(text: string): Parsed<number> {
   const amount = parseAmount(text);
   if (amount.ok && amount.value === 0) {
     return { ok: false, error: 'The rate must be more than 0' };
+  }
+  if (amount.ok && amount.value > MAX_RATE_KOBO_PER_DOLLAR) {
+    return { ok: false, error: 'That rate looks too high. Enter Naira for one dollar, like 1,550.50' };
   }
   return amount;
 }
@@ -125,4 +132,16 @@ export function upsertSubscription(data: SavedData, subscription: Subscription):
  */
 export function removeSubscription(data: SavedData, id: string): SavedData {
   return { ...data, subscriptions: data.subscriptions.filter((item) => item.id !== id) };
+}
+
+
+/**
+ * Sets the ₦/$ exchange rate used for dollar subscriptions. Never changes `data` itself.
+ *
+ * @param data - The current saved data.
+ * @param rateKoboPerDollar - Kobo per dollar (from `parseRate`), or null to clear it.
+ * @returns New saved data.
+ */
+export function setExchangeRate(data: SavedData, rateKoboPerDollar: number | null): SavedData {
+  return { ...data, rateKoboPerDollar };
 }

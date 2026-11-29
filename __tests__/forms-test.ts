@@ -1,10 +1,10 @@
 import {
-    parseAmount,
-    parseRate,
-    removeSubscription,
-    type SubscriptionDraft,
-    upsertSubscription,
-    validateDraft,
+  parseAmount,
+  parseRate,
+  removeSubscription,
+  type SubscriptionDraft,
+  upsertSubscription,
+  validateDraft,
 } from '../src/lib/forms';
 import { emptySavedData, MAX_NAME_LENGTH, type Subscription } from '../src/lib/subscriptions';
 
@@ -45,6 +45,17 @@ describe('parseRate', () => {
 
   it('rejects a zero rate', () => {
     expect(parseRate('0')).toEqual({ ok: false, error: 'The rate must be more than 0' });
+  });
+
+  it('accepts the highest allowed rate, ₦1,000,000 per dollar', () => {
+    expect(parseRate('1,000,000')).toEqual({ ok: true, value: 100_000_000 });
+  });
+
+  it('rejects a rate with extra zeros', () => {
+    expect(parseRate('1,000,000.01')).toEqual({
+      ok: false,
+      error: 'That rate looks too high. Enter Naira for one dollar, like 1,550.50',
+    });
   });
 
   it('passes on amount errors', () => {

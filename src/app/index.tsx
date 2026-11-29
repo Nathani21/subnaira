@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RateCard } from '@/components/rate-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -9,6 +10,7 @@ import { useSavedData } from '@/hooks/use-saved-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { demoData } from '@/lib/demo';
+import { setExchangeRate } from '@/lib/forms';
 import { chargeLabel, cycleLabel, formatAmount } from '@/lib/labels';
 import { formatNaira } from '@/lib/money';
 import type { SavedData } from '@/lib/subscriptions';
@@ -24,14 +26,28 @@ export default function HomeScreen() {
           <ThemedText type="subtitle">Subscriptions</ThemedText>
           {state.status === 'loading' && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
           {state.status === 'error' && <Problem message={state.message} />}
-          {state.status === 'ready' && <Overview data={state.data} onTryDemo={() => save(demoData())} />}
+          {state.status === 'ready' && (
+            <Overview
+              data={state.data}
+              onTryDemo={() => save(demoData())}
+              onSaveRate={(rate) => save(setExchangeRate(state.data, rate))}
+            />
+          )}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-function Overview({ data, onTryDemo }: { data: SavedData; onTryDemo: () => void }) {
+function Overview({
+  data,
+  onTryDemo,
+  onSaveRate,
+}: {
+  data: SavedData;
+  onTryDemo: () => void;
+  onSaveRate: (rateKoboPerDollar: number) => void;
+}) {
   const today = useToday();
   const result = useMemo((): { summary: Summary } | { error: string } => {
     try {
@@ -42,12 +58,24 @@ function Overview({ data, onTryDemo }: { data: SavedData; onTryDemo: () => void 
     }
   }, [data, today]);
 
+  // Shown in every state, including errors: a bad rate must always be fixable from here.
+  const rateCard = <RateCard rateKoboPerDollar={data.rateKoboPerDollar} onSave={onSaveRate} />;
   if ('error' in result) {
-    return <Problem message={result.error} />;
+    return (
+      <>
+        <Problem message={result.error} />
+        {rateCard}
+      </>
+    );
   }
   const { summary } = result;
   if (summary.rows.length === 0) {
-    return <EmptyState onTryDemo={onTryDemo} />;
+    return (
+      <>
+        <EmptyState onTryDemo={onTryDemo} />
+        {rateCard}
+      </>
+    );
   }
   const leftOut = summary.excludedCount;
 
@@ -65,6 +93,8 @@ function Overview({ data, onTryDemo }: { data: SavedData; onTryDemo: () => void 
           </ThemedText>
         )}
       </ThemedView>
+
+      {rateCard}
 
       {summary.rows.map((row) => {
         const { subscription } = row;
