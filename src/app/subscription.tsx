@@ -60,6 +60,7 @@ export default function SubscriptionScreen() {
         <ThemedText themeColor="textSecondary">This subscription doesn't exist any more.</ThemedText>
       ) : (
         <SubscriptionForm
+          key={existing.id}
           initial={draftFromSubscription(existing)}
           makeId={() => existing.id}
           onSave={(subscription) => write(upsertSubscription(state.data, subscription), 'save')}
