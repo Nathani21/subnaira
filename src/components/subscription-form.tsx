@@ -32,15 +32,18 @@ export function SubscriptionForm({
 }: {
   initial: SubscriptionDraft;
   makeId: () => string;
-  onSave: (subscription: Subscription) => Promise<void>;
+  /** Saves the subscription. Resolves to a message to show if saving failed, or null if it worked. */
+  onSave: (subscription: Subscription) => Promise<string | null>;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Changing a field clears that field's error message.
   const update = (patch: Partial<SubscriptionDraft>) => {
+    setSaveError(null);
     setDraft((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -61,8 +64,10 @@ export function SubscriptionForm({
       return;
     }
     setSaving(true);
+    setSaveError(null);
     try {
-      await onSave(result.subscription);
+      // On failure the form stays open with everything still typed in, so the user can try again.
+      setSaveError(await onSave(result.subscription));
     } finally {
       setSaving(false);
     }
@@ -122,6 +127,12 @@ export function SubscriptionForm({
           hasError={errors.firstCharge !== undefined}
         />
       </Field>
+
+      {saveError !== null && (
+        <ThemedText type="small" themeColor="error" accessibilityRole="alert">
+          {saveError}
+        </ThemedText>
+      )}
 
       <View style={styles.buttons}>
         <FormButton label={saving ? 'Saving…' : 'Save'} onPress={submit} disabled={saving} />
