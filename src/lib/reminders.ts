@@ -1,7 +1,6 @@
 import { toKobo } from './currency';
 import { type IsoDate, isIsoDate, nextChargeDate } from './dates';
-import { formatAmount } from './labels';
-import { formatNaira } from './money';
+import { displayAmount, displayNaira } from './display';
 import type { SavedData, Subscription } from './subscriptions';
 
 /** One reminder to show on a given day. The app picks the time of day when it schedules it. */
@@ -50,9 +49,9 @@ function whenText(daysBefore: number): string {
 }
 
 function bodyText(subscription: Subscription, rateKoboPerDollar: number | null): string {
-  const amount = formatAmount(subscription.amount, subscription.currency);
+  const amount = displayAmount(subscription.amount, subscription.currency);
   if (subscription.currency === 'USD' && rateKoboPerDollar !== null) {
-    const naira = formatNaira(toKobo(subscription.amount, 'USD', rateKoboPerDollar));
+    const naira = displayNaira(toKobo(subscription.amount, 'USD', rateKoboPerDollar));
     return `${amount} (about ${naira})`;
   }
   return amount;

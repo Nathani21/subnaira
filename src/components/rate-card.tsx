@@ -6,8 +6,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { displayNaira } from '@/lib/display';
+import { amountToText } from '@/lib/drafts';
 import { parseRate } from '@/lib/forms';
-import { formatNaira } from '@/lib/money';
 
 /** Shows the ₦/$ rate used for dollar subscriptions, and lets the user set or change it. */
 export function RateCard({
@@ -23,7 +24,8 @@ export function RateCard({
   const [error, setError] = useState<string | null>(null);
 
   const startEditing = () => {
-    setText(rateKoboPerDollar === null ? '' : formatNaira(rateKoboPerDollar));
+    // Plain digits ("1500"), so the number is easy to edit.
+    setText(rateKoboPerDollar === null ? '' : amountToText(rateKoboPerDollar));
     setError(null);
     setEditing(true);
   };
@@ -78,7 +80,7 @@ export function RateCard({
       ) : (
         <View style={[styles.row, styles.spread]}>
           <ThemedText>
-            {rateKoboPerDollar === null ? 'Not set yet' : `${formatNaira(rateKoboPerDollar)} per $1`}
+            {rateKoboPerDollar === null ? 'Not set yet' : `${displayNaira(rateKoboPerDollar)} per $1`}
           </ThemedText>
           <AppButton
             label={rateKoboPerDollar === null ? 'Set rate' : 'Change'}
