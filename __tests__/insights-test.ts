@@ -91,4 +91,10 @@ describe('spendingInsights', () => {
     const result = insightsFor([sub({ name: 'DStv' }), sub({ name: 'Netflix', currency: 'USD', amount: 1549 })], null);
     expect(result).toEqual(['That’s about ₦228,000 a year.']);
   });
+
+  it('rejects a yearly total too large to calculate exactly', () => {
+    // One row, so no percentage is worked out first: this reaches the yearly-total check.
+    const huge = sub({ name: 'Huge', amount: Math.floor(Number.MAX_SAFE_INTEGER / 12) + 1 });
+    expect(() => insightsFor([huge])).toThrow('The yearly total is too large to calculate exactly');
+  });
 });
