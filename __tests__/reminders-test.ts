@@ -94,6 +94,29 @@ describe('planReminders', () => {
     expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['a', 'b', 'c']);
   });
 
+  it('puts "Netflix" before "Netflix Premium" on the same day', () => {
+    const data = withSubs([
+      sub({ id: 'premium', name: 'Netflix Premium' }),
+      sub({ id: 'basic', name: 'Netflix' }),
+    ]);
+    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['basic', 'premium']);
+  });
+
+  it('orders same-day reminders with the same name by id', () => {
+    const data = withSubs([sub({ id: 'b' }), sub({ id: 'a' })]);
+    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['a', 'b']);
+  });
+
+  it('keeps "Netflix" over "Netflix Premium" when the cap cuts between them', () => {
+    const fillers = Array.from({ length: MAX_REMINDERS - 1 }, (_, i) =>
+      sub({ id: `f${i}`, name: `Early ${String(i).padStart(3, '0')}`, firstCharge: '2026-01-10' }),
+    );
+    const data = withSubs([...fillers, sub({ id: 'premium', name: 'Netflix Premium' }), sub({ id: 'basic', name: 'Netflix' })]);
+    const ids = planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId);
+    expect(ids.includes('basic')).toBe(true);
+    expect(ids.includes('premium')).toBe(false);
+  });
+
   it(`keeps only the soonest ${MAX_REMINDERS}`, () => {
     const many = Array.from({ length: MAX_REMINDERS + 5 }, (_, i) =>
       sub({ id: `s${i}`, name: `Sub ${String(i).padStart(3, '0')}`, firstCharge: `2026-01-${String((i % 28) + 1).padStart(2, '0')}` }),

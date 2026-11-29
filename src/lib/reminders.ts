@@ -52,6 +52,11 @@ function bodyText(subscription: Subscription, rateKoboPerDollar: number | null):
   return amount;
 }
 
+/** Plain character-by-character order; right for "YYYY-MM-DD" dates and for ids. */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /**
  * Works out the next reminder for each subscription: `daysBefore` days ahead of its next charge.
  * If that day has already passed, the reminder is for the charge after.
@@ -59,7 +64,7 @@ function bodyText(subscription: Subscription, rateKoboPerDollar: number | null):
  * @param data - The saved data.
  * @param today - Today's date, "YYYY-MM-DD".
  * @param daysBefore - Days of warning, a whole number from 0 (on the day) to `MAX_DAYS_BEFORE`.
- * @returns Reminders from today onwards, soonest first (ties by name), at most `MAX_REMINDERS`.
+ * @returns Reminders from today onwards, soonest first (ties by name, then id), at most `MAX_REMINDERS`.
  * @throws RangeError if `today` is not a valid date or `daysBefore` is out of range.
  */
 export function planReminders(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
@@ -69,20 +74,29 @@ export function planReminders(data: SavedData, today: IsoDate, daysBefore: numbe
   if (!Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_DAYS_BEFORE) {
     throw new RangeError(`daysBefore must be a whole number from 0 to ${MAX_DAYS_BEFORE}`);
   }
-  const reminders = data.subscriptions.map((subscription): Reminder => {
+  const planned = data.subscriptions.map((subscription) => {
     let chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, today);
     // Charges are at least 7 days apart, so one step is always enough.
     if (addDays(chargeDate, -daysBefore) < today) {
       chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, addDays(chargeDate, 1));
     }
-    return {
+    const reminder: Reminder = {
       subscriptionId: subscription.id,
       date: addDays(chargeDate, -daysBefore),
       chargeDate,
       title: `${subscription.name} ${whenText(daysBefore)}`,
       body: bodyText(subscription, data.rateKoboPerDollar),
     };
+    return { reminder, name: subscription.name };
   });
-  reminders.sort((a, b) => (a.date === b.date ? a.title.localeCompare(b.title) : a.date < b.date ? -1 : 1));
+  // Ties are broken by the subscription's own name (not the title, where "renews…" would change the
+  // order of "Netflix" and "Netflix Premium"), then by id so the order is always the same.
+  planned.sort(
+    (a, b) =>
+      compareText(a.reminder.date, b.reminder.date) ||
+      a.name.localeCompare(b.name) ||
+      compareText(a.reminder.subscriptionId, b.reminder.subscriptionId),
+  );
+  const reminders = planned.map((item) => item.reminder);
   return reminders.slice(0, MAX_REMINDERS);
 }
