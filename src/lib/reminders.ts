@@ -18,6 +18,12 @@ export interface Reminder {
 /** Most reminders planned at once. iPhones keep at most 64 scheduled notifications per app. */
 export const MAX_REMINDERS = 60;
 
+/**
+ * Upcoming charges reminded per subscription, so reminders keep coming even if the app isn't
+ * opened for a while (5 weeks for weekly, 5 months for monthly). The app re-plans when it opens.
+ */
+export const REMINDERS_PER_SUBSCRIPTION = 5;
+
 /** Most days of warning allowed. A week keeps every reminder before the charge it is about. */
 export const MAX_DAYS_BEFORE = 7;
 
@@ -58,8 +64,8 @@ function compareText(a: string, b: string): number {
 }
 
 /**
- * Works out the next reminder for each subscription: `daysBefore` days ahead of its next charge.
- * If that day has already passed, the reminder is for the charge after.
+ * Works out the upcoming reminders for each subscription: `daysBefore` days ahead of each of its next
+ * `REMINDERS_PER_SUBSCRIPTION` charges. A charge whose reminder day has already passed is skipped.
  *
  * @param data - The saved data.
  * @param today - Today's date, "YYYY-MM-DD".
@@ -68,26 +74,37 @@ function compareText(a: string, b: string): number {
  * @throws RangeError if `today` is not a valid date or `daysBefore` is out of range.
  */
 export function planReminders(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
+  return planAll(data, today, daysBefore).slice(0, MAX_REMINDERS);
+}
+
+/** `planReminders` without the cap: every planned reminder, soonest first. */
+function planAll(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
   if (!isIsoDate(today)) {
     throw new RangeError('today must be a real date as YYYY-MM-DD');
   }
   if (!Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_DAYS_BEFORE) {
     throw new RangeError(`daysBefore must be a whole number from 0 to ${MAX_DAYS_BEFORE}`);
   }
-  const planned = data.subscriptions.map((subscription) => {
-    let chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, today);
+  const planned = data.subscriptions.flatMap((subscription) => {
+    const next = (after: IsoDate) => nextChargeDate(subscription.firstCharge, subscription.cycle, after);
+    let chargeDate = next(today);
     // Charges are at least 7 days apart, so one step is always enough.
     if (addDays(chargeDate, -daysBefore) < today) {
-      chargeDate = nextChargeDate(subscription.firstCharge, subscription.cycle, addDays(chargeDate, 1));
+      chargeDate = next(addDays(chargeDate, 1));
     }
-    const reminder: Reminder = {
-      subscriptionId: subscription.id,
-      date: addDays(chargeDate, -daysBefore),
-      chargeDate,
-      title: `${subscription.name} ${whenText(daysBefore)}`,
-      body: bodyText(subscription, data.rateKoboPerDollar),
-    };
-    return { reminder, name: subscription.name };
+    const items: { reminder: Reminder; name: string }[] = [];
+    for (let i = 0; i < REMINDERS_PER_SUBSCRIPTION; i++) {
+      const reminder: Reminder = {
+        subscriptionId: subscription.id,
+        date: addDays(chargeDate, -daysBefore),
+        chargeDate,
+        title: `${subscription.name} ${whenText(daysBefore)}`,
+        body: bodyText(subscription, data.rateKoboPerDollar),
+      };
+      items.push({ reminder, name: subscription.name });
+      chargeDate = next(addDays(chargeDate, 1));
+    }
+    return items;
   });
   // Ties are broken by the subscription's own name (not the title, where "renews…" would change the
   // order of "Netflix" and "Netflix Premium"), then by id so the order is always the same.
@@ -97,6 +114,57 @@ export function planReminders(data: SavedData, today: IsoDate, daysBefore: numbe
       a.name.localeCompare(b.name) ||
       compareText(a.reminder.subscriptionId, b.reminder.subscriptionId),
   );
-  const reminders = planned.map((item) => item.reminder);
-  return reminders.slice(0, MAX_REMINDERS);
+  return planned.map((item) => item.reminder);
+}
+
+/** A planned reminder with the exact moment to show it. */
+export interface ScheduledReminder extends Reminder {
+  at: Date;
+}
+
+/** How many days ahead of a charge the app reminds (for now; a setting later). */
+export const REMINDER_DAYS_BEFORE = 1;
+
+/** The hour of the day reminders appear, phone's local time (9 = 9:00 am). */
+export const REMINDER_HOUR = 9;
+
+/**
+ * Gives each reminder its exact moment (its day at `hour`:00, phone's local time) and drops any
+ * whose moment has already passed.
+ *
+ * @param reminders - Reminders from `planReminders`.
+ * @param now - The current moment.
+ * @param hour - Hour of the day, a whole number from 0 to 23.
+ * @returns The reminders still to come, in the same order, each with `at`.
+ * @throws RangeError if `now` is not a valid date or `hour` is out of range.
+ */
+export function atHour(reminders: readonly Reminder[], now: Date, hour: number): ScheduledReminder[] {
+  if (Number.isNaN(now.getTime())) {
+    throw new RangeError('now must be a valid date');
+  }
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+    throw new RangeError('hour must be a whole number from 0 to 23');
+  }
+  return reminders.flatMap((reminder) => {
+    const [year, month, day] = reminder.date.split('-').map(Number);
+    const at = new Date(0);
+    // Local time on purpose: reminders follow the phone's clock. setFullYear so years are never 19xx.
+    at.setFullYear(year, month - 1, day);
+    at.setHours(hour, 0, 0, 0);
+    return at.getTime() > now.getTime() ? [{ ...reminder, at }] : [];
+  });
+}
+
+/**
+ * Everything the app should schedule right now: the reminder plan at `REMINDER_DAYS_BEFORE` days,
+ * shown at `REMINDER_HOUR`, without any whose moment has passed. The `MAX_REMINDERS` cap is applied
+ * after removing past ones, so they never take up places that later reminders could use.
+ *
+ * @param data - The saved data.
+ * @param today - Today's date, "YYYY-MM-DD".
+ * @param now - The current moment.
+ * @returns At most `MAX_REMINDERS` reminders to schedule, soonest first.
+ */
+export function reminderSchedule(data: SavedData, today: IsoDate, now: Date): ScheduledReminder[] {
+  return atHour(planAll(data, today, REMINDER_DAYS_BEFORE), now, REMINDER_HOUR).slice(0, MAX_REMINDERS);
 }

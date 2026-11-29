@@ -1,0 +1,104 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { askForReminders, getReminderStatus, type ReminderStatus, scheduleReminders } from '@/data/notifications';
+import { useToday } from '@/hooks/use-today';
+import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
+import type { SavedData } from '@/lib/subscriptions';
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'unknown error';
+}
+
+/**
+ * Keeps the phone's scheduled reminders in step with the saved data, once the user has allowed them.
+ *
+ * @param data - The saved data, or null while it isn't available.
+ * @returns The permission status ('checking' until known), the next reminder, any error, and `turnOn`.
+ */
+export function useReminders(data: SavedData | null) {
+  const today = useToday();
+  const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
+  const [next, setNext] = useState<ScheduledReminder | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
+  const [checkedAt, setCheckedAt] = useState(() => new Date());
+
+  // Checked whenever Home comes into view, and whenever the app comes back to the foreground
+  // (e.g. from the phone's Settings), so turning notifications on there shows up straight away.
+  // Each check also re-plans, so "Next" never shows a reminder whose time has passed.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const check = () => {
+        getReminderStatus().then(
+          (value) => {
+            if (active) {
+              setStatus(value);
+              setCheckedAt(new Date());
+            }
+          },
+          (reason: unknown) => {
+            if (active) {
+              setStatus('off');
+              setError(`Couldn't check notification settings (${errorText(reason)}).`);
+            }
+          },
+        );
+      };
+      check();
+      const subscription = AppState.addEventListener('change', (appState) => {
+        if (appState === 'active') {
+          check();
+        }
+      });
+      return () => {
+        active = false;
+        subscription.remove();
+      };
+    }, []),
+  );
+
+  useEffect(() => {
+    if (status !== 'on' || data === null) {
+      return;
+    }
+    let active = true;
+    let schedule: ScheduledReminder[];
+    try {
+      // Always the real clock: checkedAt only says when to re-plan, and may be older than this run.
+      schedule = reminderSchedule(data, today, new Date());
+    } catch (reason) {
+      setError(`Couldn't plan reminders (${errorText(reason)}).`);
+      return;
+    }
+    scheduleReminders(schedule).then(
+      () => {
+        if (active) {
+          setNext(schedule[0] ?? null);
+          setError(null);
+        }
+      },
+      (reason: unknown) => {
+        if (active) {
+          setError(`Couldn't schedule reminders (${errorText(reason)}).`);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [status, data, today, checkedAt]);
+
+  const turnOn = useCallback(async () => {
+    try {
+      setStatus(await askForReminders());
+      setError(null);
+    } catch (reason) {
+      setError(`Couldn't turn on reminders (${errorText(reason)}).`);
+    }
+  }, []);
+
+  return { status, next, error, turnOn };
+}

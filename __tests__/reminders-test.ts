@@ -1,4 +1,4 @@
-import { MAX_DAYS_BEFORE, MAX_REMINDERS, planReminders } from '../src/lib/reminders';
+import { MAX_DAYS_BEFORE, MAX_REMINDERS, planReminders, REMINDERS_PER_SUBSCRIPTION } from '../src/lib/reminders';
 import { emptySavedData, type SavedData, type Subscription } from '../src/lib/subscriptions';
 
 const sub = (overrides: Partial<Subscription>): Subscription => ({
@@ -23,15 +23,40 @@ describe('planReminders', () => {
   });
 
   it('reminds the day before the next charge', () => {
-    expect(planReminders(withSubs([sub({})]), '2026-11-29', 1)).toEqual([
-      {
-        subscriptionId: 'sub-1',
-        date: '2026-12-14',
-        chargeDate: '2026-12-15',
-        title: 'DStv Compact renews tomorrow',
-        body: '₦19,000.00',
-      },
+    expect(planReminders(withSubs([sub({})]), '2026-11-29', 1)[0]).toEqual({
+      subscriptionId: 'sub-1',
+      date: '2026-12-14',
+      chargeDate: '2026-12-15',
+      title: 'DStv Compact renews tomorrow',
+      body: '₦19,000.00',
+    });
+  });
+
+  it(`plans the next ${REMINDERS_PER_SUBSCRIPTION} charges of each subscription`, () => {
+    const plan = planReminders(withSubs([sub({})]), '2026-11-29', 1);
+    expect(plan.map((r) => r.chargeDate)).toEqual(['2026-12-15', '2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15']);
+    expect(plan.map((r) => r.date)).toEqual(['2026-12-14', '2027-01-14', '2027-02-14', '2027-03-14', '2027-04-14']);
+  });
+
+  it('keeps reminding a weekly subscription for weeks ahead', () => {
+    const weekly = sub({ cycle: 'weekly', firstCharge: '2026-12-01' });
+    expect(planReminders(withSubs([weekly]), '2026-11-29', 1).map((r) => r.date)).toEqual([
+      '2026-11-30',
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-21',
+      '2026-12-28',
     ]);
+  });
+
+  it('keeps month-end charges on the right days', () => {
+    const plan = planReminders(withSubs([sub({ firstCharge: '2026-01-31' })]), '2026-12-01', 0);
+    expect(plan.map((r) => r.chargeDate)).toEqual(['2026-12-31', '2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  it('skips past the charge that is too close, then continues', () => {
+    const plan = planReminders(withSubs([sub({})]), '2026-12-15', 1);
+    expect(plan.map((r) => r.chargeDate)).toEqual(['2027-01-15', '2027-02-15', '2027-03-15', '2027-04-15', '2027-05-15']);
   });
 
   it.each([
@@ -91,7 +116,7 @@ describe('planReminders', () => {
       sub({ id: 'b', name: 'Netflix', firstCharge: '2026-01-15' }),
       sub({ id: 'a', name: 'Apple', firstCharge: '2026-01-15' }),
     ]);
-    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['a', 'b', 'c']);
+    expect(planReminders(data, '2026-11-29', 1).slice(0, 3).map((r) => r.subscriptionId)).toEqual(['a', 'b', 'c']);
   });
 
   it('puts "Netflix" before "Netflix Premium" on the same day', () => {
@@ -99,12 +124,12 @@ describe('planReminders', () => {
       sub({ id: 'premium', name: 'Netflix Premium' }),
       sub({ id: 'basic', name: 'Netflix' }),
     ]);
-    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['basic', 'premium']);
+    expect(planReminders(data, '2026-11-29', 1).slice(0, 2).map((r) => r.subscriptionId)).toEqual(['basic', 'premium']);
   });
 
   it('orders same-day reminders with the same name by id', () => {
     const data = withSubs([sub({ id: 'b' }), sub({ id: 'a' })]);
-    expect(planReminders(data, '2026-11-29', 1).map((r) => r.subscriptionId)).toEqual(['a', 'b']);
+    expect(planReminders(data, '2026-11-29', 1).slice(0, 2).map((r) => r.subscriptionId)).toEqual(['a', 'b']);
   });
 
   it('keeps "Netflix" over "Netflix Premium" when the cap cuts between them', () => {
