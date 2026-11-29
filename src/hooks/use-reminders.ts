@@ -22,9 +22,12 @@ export function useReminders(data: SavedData | null) {
   const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
   const [next, setNext] = useState<ScheduledReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
+  const [checkedAt, setCheckedAt] = useState(() => new Date());
 
   // Checked whenever Home comes into view, and whenever the app comes back to the foreground
   // (e.g. from the phone's Settings), so turning notifications on there shows up straight away.
+  // Each check also re-plans, so "Next" never shows a reminder whose time has passed.
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -33,6 +36,7 @@ export function useReminders(data: SavedData | null) {
           (value) => {
             if (active) {
               setStatus(value);
+              setCheckedAt(new Date());
             }
           },
           (reason: unknown) => {
@@ -63,7 +67,7 @@ export function useReminders(data: SavedData | null) {
     let active = true;
     let schedule: ScheduledReminder[];
     try {
-      schedule = reminderSchedule(data, today, new Date());
+      schedule = reminderSchedule(data, today, checkedAt);
     } catch (reason) {
       setError(`Couldn't plan reminders (${errorText(reason)}).`);
       return;
@@ -84,7 +88,7 @@ export function useReminders(data: SavedData | null) {
     return () => {
       active = false;
     };
-  }, [status, data, today]);
+  }, [status, data, today, checkedAt]);
 
   const turnOn = useCallback(async () => {
     try {

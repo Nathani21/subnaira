@@ -1,4 +1,4 @@
-import { atHour, type Reminder, REMINDER_HOUR, reminderSchedule } from '../src/lib/reminders';
+import { atHour, MAX_REMINDERS, type Reminder, REMINDER_HOUR, reminderSchedule } from '../src/lib/reminders';
 import { emptySavedData, type Subscription } from '../src/lib/subscriptions';
 
 const reminder = (date: string, subscriptionId = 'sub-1'): Reminder => ({
@@ -75,6 +75,28 @@ describe('reminderSchedule', () => {
     const data = { ...emptySavedData(), subscriptions: [dstv] };
     const [first] = reminderSchedule(data, '2026-12-14', new Date(2026, 11, 14, REMINDER_HOUR + 1));
     expect(first.chargeDate).toBe('2027-01-15');
+  });
+
+  it('applies the cap after removing reminders whose time has passed', () => {
+    // 12 weekly subscriptions × 5 = 60 reminders; the first 12 are today at 9:00, already past at 10:00.
+    const weekly = Array.from({ length: 12 }, (_, i) => ({
+      ...dstv,
+      id: `w${String(i).padStart(2, '0')}`,
+      name: `Weekly ${String(i).padStart(2, '0')}`,
+      cycle: 'weekly' as const,
+      firstCharge: '2026-11-30',
+    }));
+    const yearly = { ...dstv, id: 'yearly', name: 'Yearly', cycle: 'yearly' as const, firstCharge: '2027-01-15' };
+    const data = { ...emptySavedData(), subscriptions: [...weekly, yearly] };
+    const schedule = reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 10));
+    expect(schedule).toHaveLength(48 + 5);
+    expect(schedule.some((r) => r.subscriptionId === 'yearly')).toBe(true);
+  });
+
+  it(`never schedules more than ${MAX_REMINDERS}`, () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...dstv, id: `s${i}`, name: `Sub ${i}` }));
+    const data = { ...emptySavedData(), subscriptions: many };
+    expect(reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 10))).toHaveLength(MAX_REMINDERS);
   });
 
   it('schedules nothing when there are no subscriptions', () => {

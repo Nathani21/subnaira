@@ -74,6 +74,11 @@ function compareText(a: string, b: string): number {
  * @throws RangeError if `today` is not a valid date or `daysBefore` is out of range.
  */
 export function planReminders(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
+  return planAll(data, today, daysBefore).slice(0, MAX_REMINDERS);
+}
+
+/** `planReminders` without the cap: every planned reminder, soonest first. */
+function planAll(data: SavedData, today: IsoDate, daysBefore: number): Reminder[] {
   if (!isIsoDate(today)) {
     throw new RangeError('today must be a real date as YYYY-MM-DD');
   }
@@ -109,8 +114,7 @@ export function planReminders(data: SavedData, today: IsoDate, daysBefore: numbe
       a.name.localeCompare(b.name) ||
       compareText(a.reminder.subscriptionId, b.reminder.subscriptionId),
   );
-  const reminders = planned.map((item) => item.reminder);
-  return reminders.slice(0, MAX_REMINDERS);
+  return planned.map((item) => item.reminder);
 }
 
 /** A planned reminder with the exact moment to show it. */
@@ -153,13 +157,14 @@ export function atHour(reminders: readonly Reminder[], now: Date, hour: number):
 
 /**
  * Everything the app should schedule right now: the reminder plan at `REMINDER_DAYS_BEFORE` days,
- * shown at `REMINDER_HOUR`, without any whose moment has passed.
+ * shown at `REMINDER_HOUR`, without any whose moment has passed. The `MAX_REMINDERS` cap is applied
+ * after removing past ones, so they never take up places that later reminders could use.
  *
  * @param data - The saved data.
  * @param today - Today's date, "YYYY-MM-DD".
  * @param now - The current moment.
- * @returns Reminders to schedule, soonest first.
+ * @returns At most `MAX_REMINDERS` reminders to schedule, soonest first.
  */
 export function reminderSchedule(data: SavedData, today: IsoDate, now: Date): ScheduledReminder[] {
-  return atHour(planReminders(data, today, REMINDER_DAYS_BEFORE), now, REMINDER_HOUR);
+  return atHour(planAll(data, today, REMINDER_DAYS_BEFORE), now, REMINDER_HOUR).slice(0, MAX_REMINDERS);
 }
