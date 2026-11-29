@@ -8,9 +8,11 @@ import { BubbleColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { type BubbleChartData, type ChartBubble, type PricedRow, prepareBubbleChart } from '@/lib/bubble-chart';
-import { chargeLabel, cycleLabel, formatAmount } from '@/lib/labels';
-import { formatNaira } from '@/lib/money';
+import { displayAmount, displayNaira } from '@/lib/display';
+import { spendingInsights } from '@/lib/insights';
+import { chargeLabel, cycleLabel } from '@/lib/labels';
 import type { SavedData } from '@/lib/subscriptions';
+import { summarize } from '@/lib/summary';
 
 /** Either a chart ready to draw (with the size it was laid out for), or a message saying why not. */
 type ChartResult = { chart: BubbleChartData; width: number; height: number } | { error: string };
@@ -33,6 +35,16 @@ export function BubbleChart({ data }: { data: SavedData }) {
       return { error: `Couldn't draw the bubbles (${detail}).` };
     }
   }, [data, today, size]);
+
+  // Facts for the space under the chart. They don't depend on the drawing size; if they can't be
+  // worked out, they are left out (the chart shows its own error for bad data).
+  const insights = useMemo((): string[] => {
+    try {
+      return spendingInsights(summarize(data, today));
+    } catch {
+      return [];
+    }
+  }, [data, today]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -70,6 +82,7 @@ export function BubbleChart({ data }: { data: SavedData }) {
         )}
       </View>
       <Details row={selected} excludedCount={drawn?.chart.excludedCount ?? 0} />
+      {insights.length > 0 && <Insights lines={insights} />}
     </>
   );
 }
@@ -123,9 +136,9 @@ function Details({ row, excludedCount }: { row: PricedRow | undefined; excludedC
         <>
           <ThemedText type="smallBold">{row.subscription.name}</ThemedText>
           <ThemedText type="small">
-            {formatAmount(row.subscription.amount, row.subscription.currency)} {cycleLabel(row.subscription.cycle)}
+            {displayAmount(row.subscription.amount, row.subscription.currency)} {cycleLabel(row.subscription.cycle)}
             {' · ≈ '}
-            {formatNaira(row.monthlyKobo)} a month
+            {displayNaira(row.monthlyKobo)} a month
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Next charge: {chargeLabel(row.daysUntil).toLowerCase()}
@@ -138,6 +151,22 @@ function Details({ row, excludedCount }: { row: PricedRow | undefined; excludedC
           exchange rate first.
         </ThemedText>
       )}
+    </ThemedView>
+  );
+}
+
+/** A few plain facts about the monthly spending. */
+function Insights({ lines }: { lines: string[] }) {
+  return (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      <ThemedText type="small" themeColor="textSecondary">
+        At a glance
+      </ThemedText>
+      {lines.map((line) => (
+        <ThemedText key={line} type="small">
+          {line}
+        </ThemedText>
+      ))}
     </ThemedView>
   );
 }
@@ -174,9 +203,9 @@ export function BubbleMessage({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  // A fixed height: the screen scrolls, so there's no "remaining space" to fill.
   chart: {
-    flex: 1,
-    minHeight: 200,
+    height: 360,
   },
   card: {
     padding: Spacing.three,
