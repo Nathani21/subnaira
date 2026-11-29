@@ -62,8 +62,14 @@ function Overview({
     return <Problem message={result.error} />;
   }
   const { summary } = result;
+  const rateCard = <RateCard rateKoboPerDollar={data.rateKoboPerDollar} onSave={onSaveRate} />;
   if (summary.rows.length === 0) {
-    return <EmptyState onTryDemo={onTryDemo} />;
+    return (
+      <>
+        <EmptyState onTryDemo={onTryDemo} />
+        {rateCard}
+      </>
+    );
   }
   const leftOut = summary.excludedCount;
 
@@ -82,7 +88,7 @@ function Overview({
         )}
       </ThemedView>
 
-      <RateCard rateKoboPerDollar={data.rateKoboPerDollar} onSave={onSaveRate} />
+      {rateCard}
 
       {summary.rows.map((row) => {
         const { subscription } = row;
