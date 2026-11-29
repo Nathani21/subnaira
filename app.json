@@ -1,16 +1,18 @@
 {
   "expo": {
-    "name": "subnaira-temp",
-    "slug": "subnaira-temp",
+    "name": "Subnaira",
+    "slug": "subnaira",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "subnairatemp",
+    "scheme": "subnaira",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.nathani21.subnaira"
     },
     "android": {
+      "package": "com.nathani21.subnaira",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
