@@ -29,21 +29,26 @@ export function SubscriptionForm({
   makeId,
   onSave,
   onCancel,
+  onDelete,
 }: {
   initial: SubscriptionDraft;
   makeId: () => string;
   /** Saves the subscription. Resolves to a message to show if saving failed, or null if it worked. */
   onSave: (subscription: Subscription) => Promise<string | null>;
   onCancel: () => void;
+  /** Only when editing: deletes the subscription. Resolves like `onSave`. Asks for a second tap first. */
+  onDelete?: () => Promise<string | null>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Changing a field clears that field's error message.
   const update = (patch: Partial<SubscriptionDraft>) => {
     setSaveError(null);
+    setConfirmingDelete(false);
     setDraft((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -65,11 +70,31 @@ export function SubscriptionForm({
     }
     setSaving(true);
     setSaveError(null);
+    setConfirmingDelete(false);
     try {
       // On failure the form stays open with everything still typed in, so the user can try again.
       setSaveError(await onSave(result.subscription));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // The first tap only asks for confirmation; the second deletes.
+  const remove = async () => {
+    if (saving || onDelete === undefined) {
+      return;
+    }
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setSaveError(await onDelete());
+    } finally {
+      setSaving(false);
+      setConfirmingDelete(false);
     }
   };
 
@@ -81,7 +106,8 @@ export function SubscriptionForm({
           onChangeText={(name) => update({ name })}
           placeholder="Netflix"
           maxLength={MAX_NAME_LENGTH}
-          autoFocus
+          // Open the keyboard straight away only for a new subscription, not when editing.
+          autoFocus={onDelete === undefined}
           accessibilityLabel="Name"
           hasError={errors.name !== undefined}
         />
@@ -138,6 +164,15 @@ export function SubscriptionForm({
         <FormButton label={saving ? 'Saving…' : 'Save'} onPress={submit} disabled={saving} />
         <FormButton label="Cancel" onPress={onCancel} disabled={saving} />
       </View>
+
+      {onDelete !== undefined && (
+        <FormButton
+          label={confirmingDelete ? 'Tap again to delete' : 'Delete subscription'}
+          onPress={remove}
+          disabled={saving}
+          danger
+        />
+      )}
     </View>
   );
 }
@@ -221,7 +256,17 @@ function ChoiceRow<T extends string>({
   );
 }
 
-function FormButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+function FormButton({
+  label,
+  onPress,
+  disabled,
+  danger = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+  danger?: boolean;
+}) {
   const theme = useTheme();
   return (
     <Pressable
@@ -233,7 +278,9 @@ function FormButton({ label, onPress, disabled }: { label: string; onPress: () =
         styles.button,
         { backgroundColor: theme.backgroundSelected, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 },
       ]}>
-      <ThemedText type="smallBold">{label}</ThemedText>
+      <ThemedText type="smallBold" themeColor={danger ? 'error' : undefined}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -268,6 +315,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   button: {
+    alignSelf: 'flex-start',
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: Spacing.four,

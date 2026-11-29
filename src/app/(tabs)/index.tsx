@@ -116,24 +116,31 @@ function Overview({
         const showMonthly =
           row.monthlyKobo !== null && (subscription.currency === 'USD' || subscription.cycle !== 'monthly');
         return (
-          <ThemedView key={subscription.id} type="backgroundElement" style={styles.row}>
-            <View style={styles.rowSide}>
-              <ThemedText>{subscription.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {chargeLabel(row.daysUntil)}
-              </ThemedText>
-            </View>
-            <View style={[styles.rowSide, styles.rowRight]}>
-              <ThemedText>
-                {formatAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
-              </ThemedText>
-              {showMonthly && row.monthlyKobo !== null && (
-                <ThemedText type="small" themeColor="textSecondary">
-                  ≈ {formatNaira(row.monthlyKobo)} a month
-                </ThemedText>
-              )}
-            </View>
-          </ThemedView>
+          <Link key={subscription.id} href={{ pathname: '/subscription', params: { id: subscription.id } }} asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${subscription.name}`}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+              <ThemedView type="backgroundElement" style={styles.row}>
+                <View style={styles.rowSide}>
+                  <ThemedText>{subscription.name}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {chargeLabel(row.daysUntil)}
+                  </ThemedText>
+                </View>
+                <View style={[styles.rowSide, styles.rowRight]}>
+                  <ThemedText>
+                    {formatAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
+                  </ThemedText>
+                  {showMonthly && row.monthlyKobo !== null && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      ≈ {formatNaira(row.monthlyKobo)} a month
+                    </ThemedText>
+                  )}
+                </View>
+              </ThemedView>
+            </Pressable>
+          </Link>
         );
       })}
     </>
