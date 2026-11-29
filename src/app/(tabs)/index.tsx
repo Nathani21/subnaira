@@ -1,8 +1,9 @@
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppButton } from '@/components/app-button';
 import { RateCard } from '@/components/rate-card';
 import { ReminderCard } from '@/components/reminder-card';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +11,6 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useReminders } from '@/hooks/use-reminders';
 import { useSavedData } from '@/hooks/use-saved-data';
-import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { demoData } from '@/lib/demo';
 import { setExchangeRate } from '@/lib/forms';
@@ -21,7 +21,7 @@ import { type Summary, summarize } from '@/lib/summary';
 
 export default function HomeScreen() {
   const { state, save } = useSavedData();
-  const theme = useTheme();
+  const router = useRouter();
   const reminders = useReminders(state.status === 'ready' ? state.data : null);
 
   return (
@@ -30,17 +30,12 @@ export default function HomeScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.header}>
             <ThemedText type="subtitle">Subscriptions</ThemedText>
-            <Link href="/subscription" asChild>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add a subscription"
-                style={({ pressed }) => [
-                  styles.headerButton,
-                  { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
-                ]}>
-                <ThemedText type="smallBold">+ Add</ThemedText>
-              </Pressable>
-            </Link>
+            <AppButton
+              label="+ Add"
+              accessibilityLabel="Add a subscription"
+              onPress={() => router.push('/subscription')}
+              variant="primary"
+            />
           </View>
           {state.status === 'loading' && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
           {state.status === 'error' && <Problem message={state.message} />}
@@ -159,22 +154,13 @@ function Overview({
 }
 
 function EmptyState({ onTryDemo }: { onTryDemo: () => void }) {
-  const theme = useTheme();
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       <ThemedText>No subscriptions yet.</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Tap + Add to add your first one, or load some examples to see how it works.
       </ThemedText>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onTryDemo}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
-        ]}>
-        <ThemedText type="smallBold">Try demo subscriptions</ThemedText>
-      </Pressable>
+      <AppButton label="Try demo subscriptions" onPress={onTryDemo} />
     </ThemedView>
   );
 }
@@ -212,11 +198,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.three,
   },
-  headerButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.four,
-  },
   card: {
     padding: Spacing.four,
     borderRadius: Spacing.four,
@@ -235,12 +216,5 @@ const styles = StyleSheet.create({
   },
   rowRight: {
     alignItems: 'flex-end',
-  },
-  button: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.four,
-    marginTop: Spacing.one,
   },
 });

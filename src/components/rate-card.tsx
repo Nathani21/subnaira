@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
+import { AppButton } from '@/components/app-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -70,8 +71,8 @@ export function RateCard({
             </ThemedText>
           )}
           <View style={styles.row}>
-            <CardButton label="Save" onPress={submit} />
-            <CardButton label="Cancel" onPress={() => setEditing(false)} />
+            <AppButton label="Save" onPress={submit} variant="primary" />
+            <AppButton label="Cancel" onPress={() => setEditing(false)} />
           </View>
         </>
       ) : (
@@ -79,25 +80,14 @@ export function RateCard({
           <ThemedText>
             {rateKoboPerDollar === null ? 'Not set yet' : `${formatNaira(rateKoboPerDollar)} per $1`}
           </ThemedText>
-          <CardButton label={rateKoboPerDollar === null ? 'Set rate' : 'Change'} onPress={startEditing} />
+          <AppButton
+            label={rateKoboPerDollar === null ? 'Set rate' : 'Change'}
+            onPress={startEditing}
+            variant={rateKoboPerDollar === null ? 'primary' : 'secondary'}
+          />
         </View>
       )}
     </ThemedView>
-  );
-}
-
-function CardButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
-      ]}>
-      <ThemedText type="smallBold">{label}</ThemedText>
-    </Pressable>
   );
 }
 
@@ -122,10 +112,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     fontSize: 16,
-  },
-  button: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.four,
   },
 });
