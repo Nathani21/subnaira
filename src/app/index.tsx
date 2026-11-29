@@ -58,11 +58,17 @@ function Overview({
     }
   }, [data, today]);
 
+  // Shown in every state, including errors: a bad rate must always be fixable from here.
+  const rateCard = <RateCard rateKoboPerDollar={data.rateKoboPerDollar} onSave={onSaveRate} />;
   if ('error' in result) {
-    return <Problem message={result.error} />;
+    return (
+      <>
+        <Problem message={result.error} />
+        {rateCard}
+      </>
+    );
   }
   const { summary } = result;
-  const rateCard = <RateCard rateKoboPerDollar={data.rateKoboPerDollar} onSave={onSaveRate} />;
   if (summary.rows.length === 0) {
     return (
       <>
