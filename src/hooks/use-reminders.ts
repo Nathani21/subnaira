@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { askForReminders, getReminderStatus, type ReminderStatus, scheduleReminders } from '@/data/notifications';
 import { useToday } from '@/hooks/use-today';
@@ -22,25 +23,35 @@ export function useReminders(data: SavedData | null) {
   const [next, setNext] = useState<ScheduledReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Checked on every focus, so turning notifications on in the phone's settings shows up on return.
+  // Checked whenever Home comes into view, and whenever the app comes back to the foreground
+  // (e.g. from the phone's Settings), so turning notifications on there shows up straight away.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getReminderStatus().then(
-        (value) => {
-          if (active) {
-            setStatus(value);
-          }
-        },
-        (reason: unknown) => {
-          if (active) {
-            setStatus('off');
-            setError(`Couldn't check notification settings (${errorText(reason)}).`);
-          }
-        },
-      );
+      const check = () => {
+        getReminderStatus().then(
+          (value) => {
+            if (active) {
+              setStatus(value);
+            }
+          },
+          (reason: unknown) => {
+            if (active) {
+              setStatus('off');
+              setError(`Couldn't check notification settings (${errorText(reason)}).`);
+            }
+          },
+        );
+      };
+      check();
+      const subscription = AppState.addEventListener('change', (appState) => {
+        if (appState === 'active') {
+          check();
+        }
+      });
       return () => {
         active = false;
+        subscription.remove();
       };
     }, []),
   );

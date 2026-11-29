@@ -71,9 +71,10 @@ describe('reminderSchedule', () => {
     expect(scheduled.at.getTime()).toBe(new Date(2026, 11, 14, REMINDER_HOUR).getTime());
   });
 
-  it('skips a reminder due earlier today', () => {
+  it('skips a reminder due earlier today and moves on to the next charge', () => {
     const data = { ...emptySavedData(), subscriptions: [dstv] };
-    expect(reminderSchedule(data, '2026-12-14', new Date(2026, 11, 14, REMINDER_HOUR + 1))).toEqual([]);
+    const [first] = reminderSchedule(data, '2026-12-14', new Date(2026, 11, 14, REMINDER_HOUR + 1));
+    expect(first.chargeDate).toBe('2027-01-15');
   });
 
   it('schedules nothing when there are no subscriptions', () => {
