@@ -72,6 +72,8 @@ export function DateField({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
+        // The label replaces the text inside, so the chosen date is read out as the value.
+        accessibilityValue={{ text: valid ? friendlyDate(value, today) : 'Choose a date' }}
         accessibilityHint="Opens a calendar"
         onPress={open}
         style={({ pressed }) => [styles.field, { borderColor, opacity: pressed ? 0.7 : 1 }]}>
