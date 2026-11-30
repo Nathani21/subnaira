@@ -23,7 +23,7 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="bubbles">
         <NativeTabs.Trigger.Label>Bubbles</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
+          src={require('@/assets/images/tabIcons/bubbles.png')}
           renderingMode="template"
         />
       </NativeTabs.Trigger>
