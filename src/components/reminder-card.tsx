@@ -6,7 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import type { ReminderStatus } from '@/data/notifications';
 import type { IsoDate } from '@/lib/dates';
-import { friendlyDate } from '@/lib/display';
+import { clockTime, friendlyDate } from '@/lib/display';
 import type { ScheduledReminder } from '@/lib/reminders';
 import { defaultSettings, reminderTimingText, type Settings } from '@/lib/settings';
 
@@ -31,7 +31,6 @@ export function ReminderCard({
     return null;
   }
   const timing = settings ?? defaultSettings();
-  const time = `${timing.reminderHour}:00`;
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       <ThemedText type="small" themeColor="textSecondary">
@@ -46,7 +45,7 @@ export function ReminderCard({
             </ThemedText>
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
-              Next reminder: {friendlyDate(next.date, today)} at {time}, “{next.title}”.
+              Next reminder: {friendlyDate(next.date, today)} at {clockTime(next.at)}, “{next.title}”.
             </ThemedText>
           )}
         </>

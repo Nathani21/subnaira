@@ -1,4 +1,4 @@
-import { displayAmount, displayNaira, displayUsd, friendlyDate } from '../src/lib/display';
+import { clockTime, displayAmount, displayNaira, displayUsd, friendlyDate } from '../src/lib/display';
 import { formatNaira } from '../src/lib/money';
 
 describe('displayNaira', () => {
@@ -78,5 +78,22 @@ describe('friendlyDate', () => {
     ['an invalid today', '2026-12-04', 'today'],
   ])('rejects %s', (_name, date, today) => {
     expect(() => friendlyDate(date, today)).toThrow(RangeError);
+  });
+});
+
+
+describe('clockTime', () => {
+  it.each([
+    [9, 0, '9:00'],
+    [18, 0, '18:00'],
+    [18, 5, '18:05'],
+    [0, 0, '0:00'],
+    [23, 59, '23:59'],
+  ])('shows %i:%i as %p', (hours, minutes, expected) => {
+    expect(clockTime(new Date(2026, 10, 30, hours, minutes))).toBe(expected);
+  });
+
+  it('rejects an invalid Date', () => {
+    expect(() => clockTime(new Date(Number.NaN))).toThrow(RangeError);
   });
 });
