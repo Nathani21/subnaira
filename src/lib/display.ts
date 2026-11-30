@@ -62,3 +62,18 @@ export function friendlyDate(date: IsoDate, today: IsoDate): string {
   const text = `${WEEKDAYS[moment.getUTCDay()]} ${day} ${MONTHS[month - 1]}`;
   return date.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${year}`;
 }
+
+
+/**
+ * The time of day of a moment, phone's local time, 24-hour: 9:00, 18:05.
+ *
+ * @param moment - The moment.
+ * @returns Hours (no leading zero) and two-digit minutes.
+ * @throws RangeError if `moment` is an invalid Date.
+ */
+export function clockTime(moment: Date): string {
+  if (Number.isNaN(moment.getTime())) {
+    throw new RangeError('Time must be a valid date');
+  }
+  return `${moment.getHours()}:${String(moment.getMinutes()).padStart(2, '0')}`;
+}

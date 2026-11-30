@@ -102,4 +102,25 @@ describe('reminderSchedule', () => {
   it('schedules nothing when there are no subscriptions', () => {
     expect(reminderSchedule(emptySavedData(), '2026-11-29', new Date(2026, 10, 29))).toEqual([]);
   });
+    it('uses the given days before and hour', () => {
+    const data = { ...emptySavedData(), subscriptions: [dstv] };
+    const [scheduled] = reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 12), { daysBefore: 3, hour: 18 });
+    expect(scheduled.title).toBe('DStv Compact renews in 3 days');
+    expect(scheduled.at.getTime()).toBe(new Date(2026, 11, 12, 18).getTime());
+  });
+
+  it('reminds on the day itself with 0 days before', () => {
+    const data = { ...emptySavedData(), subscriptions: [dstv] };
+    const [scheduled] = reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 12), { daysBefore: 0, hour: 7 });
+    expect(scheduled.title).toBe('DStv Compact renews today');
+    expect(scheduled.at.getTime()).toBe(new Date(2026, 11, 15, 7).getTime());
+  });
+
+  it.each([
+    ['too many days', { daysBefore: 8, hour: 9 }],
+    ['hour 24', { daysBefore: 1, hour: 24 }],
+  ])('rejects %s', (_name, timing) => {
+    const data = { ...emptySavedData(), subscriptions: [dstv] };
+    expect(() => reminderSchedule(data, '2026-11-29', new Date(2026, 10, 29, 12), timing)).toThrow(RangeError);
+  });
 });
