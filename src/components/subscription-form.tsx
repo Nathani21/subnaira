@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { AppButton } from '@/components/app-button';
+import { ChoiceRow } from '@/components/choice-row';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -220,45 +221,6 @@ function FormInput({ hasError, ...props }: TextInputProps & { hasError: boolean 
   );
 }
 
-function ChoiceRow<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            onPress={() => onChange(option.value)}
-            style={({ pressed }) => [
-              styles.choice,
-              {
-                borderColor: selected ? theme.accent : theme.backgroundSelected,
-                backgroundColor: selected ? theme.accent : 'transparent',
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'onAccent' : undefined}>
-              {option.label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   form: {
@@ -273,17 +235,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     fontSize: 16,
-  },
-  choices: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  choice: {
-    borderWidth: 1,
-    borderRadius: Spacing.four,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
   },
   buttons: {
     flexDirection: 'row',
