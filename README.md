@@ -1,3 +1,5 @@
+<img src="assets/images/icon.png" alt="Subnaira icon" width="96" />
+
 # Subnaira
 
 ![Tests](https://github.com/Nathani21/subnaira/actions/workflows/tests.yml/badge.svg)
@@ -80,7 +82,7 @@ npm run typecheck   # TypeScript check
 - [x] Bubbles view
 - [x] Add, edit, delete
 - [x] Renewal reminders
-- [ ] Date picker
+- [x] Date picker
 - [ ] Settings (reminder day and time)
 - [ ] Free-trial calendar with reminders before a trial turns paid
 - [ ] Service logos
