@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { askForReminders, getReminderStatus, type ReminderStatus, scheduleReminders } from '@/data/notifications';
 import { useToday } from '@/hooks/use-today';
 import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
+import type { Settings } from '@/lib/settings';
 import type { SavedData } from '@/lib/subscriptions';
 
 function errorText(error: unknown): string {
@@ -15,9 +16,11 @@ function errorText(error: unknown): string {
  * Keeps the phone's scheduled reminders in step with the saved data, once the user has allowed them.
  *
  * @param data - The saved data, or null while it isn't available.
- * @returns The permission status ('checking' until known), the next reminder, any error, and `turnOn`.
+ * @param settings - When reminders come, or null while the settings aren't available.
+ * @returns The permission status ('checking' until known), the next reminder, today's date, any error,
+ * and `turnOn`.
  */
-export function useReminders(data: SavedData | null) {
+export function useReminders(data: SavedData | null, settings: Settings | null) {
   const today = useToday();
   const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
   const [next, setNext] = useState<ScheduledReminder | null>(null);
@@ -61,14 +64,17 @@ export function useReminders(data: SavedData | null) {
   );
 
   useEffect(() => {
-    if (status !== 'on' || data === null) {
+    if (status !== 'on' || data === null || settings === null) {
       return;
     }
     let active = true;
     let schedule: ScheduledReminder[];
     try {
       // Always the real clock: checkedAt only says when to re-plan, and may be older than this run.
-      schedule = reminderSchedule(data, today, new Date());
+      schedule = reminderSchedule(data, today, new Date(), {
+        daysBefore: settings.reminderDaysBefore,
+        hour: settings.reminderHour,
+      });
     } catch (reason) {
       setError(`Couldn't plan reminders (${errorText(reason)}).`);
       return;
@@ -89,7 +95,7 @@ export function useReminders(data: SavedData | null) {
     return () => {
       active = false;
     };
-  }, [status, data, today, checkedAt]);
+  }, [status, data, settings, today, checkedAt]);
 
   const turnOn = useCallback(async () => {
     try {

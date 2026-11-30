@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useReminders } from '@/hooks/use-reminders';
 import { useSavedData } from '@/hooks/use-saved-data';
+import { useSettings } from '@/hooks/use-settings';
 import { useToday } from '@/hooks/use-today';
 import { demoData } from '@/lib/demo';
 import { displayAmount, displayNaira } from '@/lib/display';
@@ -22,7 +23,9 @@ import { type Summary, summarize } from '@/lib/summary';
 export default function HomeScreen() {
   const { state, save } = useSavedData();
   const router = useRouter();
-  const reminders = useReminders(state.status === 'ready' ? state.data : null);
+  const settings = useSettings();
+  const currentSettings = settings.state.status === 'ready' ? settings.state.settings : null;
+  const reminders = useReminders(state.status === 'ready' ? state.data : null, currentSettings);
 
   return (
     <ThemedView style={styles.container}>
@@ -51,7 +54,8 @@ export default function HomeScreen() {
               status={reminders.status}
               next={reminders.next}
               today={reminders.today}
-              error={reminders.error}
+              settings={currentSettings}
+              error={settings.state.status === 'error' ? settings.state.message : reminders.error}
               onTurnOn={reminders.turnOn}
             />
           )}

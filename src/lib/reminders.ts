@@ -154,16 +154,29 @@ export function atHour(reminders: readonly Reminder[], now: Date, hour: number):
   });
 }
 
+/** When reminders come: days before each charge (0 to `MAX_DAYS_BEFORE`) and hour of the day (0 to 23). */
+export interface ReminderTiming {
+  daysBefore: number;
+  hour: number;
+}
+
 /**
- * Everything the app should schedule right now: the reminder plan at `REMINDER_DAYS_BEFORE` days,
- * shown at `REMINDER_HOUR`, without any whose moment has passed. The `MAX_REMINDERS` cap is applied
+ * Everything the app should schedule right now: the reminder plan at `timing.daysBefore` days,
+ * shown at `timing.hour`, without any whose moment has passed. The `MAX_REMINDERS` cap is applied
  * after removing past ones, so they never take up places that later reminders could use.
  *
  * @param data - The saved data.
  * @param today - Today's date, "YYYY-MM-DD".
  * @param now - The current moment.
+ * @param timing - Days before and hour; defaults to the day before at 9:00.
  * @returns At most `MAX_REMINDERS` reminders to schedule, soonest first.
+ * @throws RangeError if `timing` is out of range (see `planReminders` and `atHour`).
  */
-export function reminderSchedule(data: SavedData, today: IsoDate, now: Date): ScheduledReminder[] {
-  return atHour(planAll(data, today, REMINDER_DAYS_BEFORE), now, REMINDER_HOUR).slice(0, MAX_REMINDERS);
+export function reminderSchedule(
+  data: SavedData,
+  today: IsoDate,
+  now: Date,
+  timing: ReminderTiming = { daysBefore: REMINDER_DAYS_BEFORE, hour: REMINDER_HOUR },
+): ScheduledReminder[] {
+  return atHour(planAll(data, today, timing.daysBefore), now, timing.hour).slice(0, MAX_REMINDERS);
 }
