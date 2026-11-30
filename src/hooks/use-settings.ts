@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { loadSettings, saveSettings } from '@/data/settings-storage';
 import type { Settings } from '@/lib/settings';
@@ -18,10 +18,12 @@ function errorText(error: unknown): string {
  * Loads the settings every time the screen comes into view, and saves changes.
  *
  * @returns The current state, and `save`, which resolves to `true` when the settings were written
- * or `false` when it failed (the state then holds the error message).
+ * or `false` when it failed (the state then holds the error message). Saves run in the order made.
  */
 export function useSettings() {
   const [state, setState] = useState<SettingsState>({ status: 'loading' });
+  // Saves run one after another, so a slow earlier save can never finish last and overwrite a newer one.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   useFocusEffect(
     useCallback(() => {
@@ -45,15 +47,19 @@ export function useSettings() {
     }, []),
   );
 
-  const save = useCallback(async (settings: Settings): Promise<boolean> => {
-    try {
-      await saveSettings(settings);
-      setState({ status: 'ready', settings });
-      return true;
-    } catch (error) {
-      setState({ status: 'error', message: `Couldn't save your settings (${errorText(error)}).` });
-      return false;
-    }
+  const save = useCallback((settings: Settings): Promise<boolean> => {
+    const run = queue.current.then(async () => {
+      try {
+        await saveSettings(settings);
+        setState({ status: 'ready', settings });
+        return true;
+      } catch (error) {
+        setState({ status: 'error', message: `Couldn't save your settings (${errorText(error)}).` });
+        return false;
+      }
+    });
+    queue.current = run;
+    return run;
   }, []);
 
   return { state, save };

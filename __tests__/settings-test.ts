@@ -1,5 +1,14 @@
 import { MAX_DAYS_BEFORE } from '../src/lib/reminders';
-import { defaultSettings, parseSettings, reminderTimingText, serializeSettings } from '../src/lib/settings';
+import {
+  daysBeforeLabel,
+  defaultSettings,
+  hourLabel,
+  parseSettings,
+  REMINDER_DAY_OPTIONS,
+  REMINDER_HOUR_OPTIONS,
+  reminderTimingText,
+  serializeSettings,
+} from '../src/lib/settings';
 
 describe('defaultSettings', () => {
   it('reminds the day before at 9:00', () => {
@@ -78,5 +87,36 @@ describe('reminderTimingText', () => {
     [3, 18, '3 days before each charge, at 18:00'],
   ])('describes %i days at %i:00', (reminderDaysBefore, reminderHour, expected) => {
     expect(reminderTimingText({ version: 1, reminderDaysBefore, reminderHour })).toBe(expected);
+  });
+});
+
+
+describe('choices on the Settings screen', () => {
+  it('only offers values that settings accept', () => {
+    for (const reminderDaysBefore of REMINDER_DAY_OPTIONS) {
+      for (const reminderHour of REMINDER_HOUR_OPTIONS) {
+        expect(() => serializeSettings({ version: 1, reminderDaysBefore, reminderHour })).not.toThrow();
+      }
+    }
+  });
+
+  it('includes the defaults', () => {
+    expect(REMINDER_DAY_OPTIONS).toContain(defaultSettings().reminderDaysBefore);
+    expect(REMINDER_HOUR_OPTIONS).toContain(defaultSettings().reminderHour);
+  });
+
+  it.each([
+    [0, 'On the day'],
+    [1, '1 day before'],
+    [3, '3 days before'],
+  ])('labels %i days as %p', (days, expected) => {
+    expect(daysBeforeLabel(days)).toBe(expected);
+  });
+
+  it.each([
+    [7, '7:00'],
+    [18, '18:00'],
+  ])('labels hour %i as %p', (hour, expected) => {
+    expect(hourLabel(hour)).toBe(expected);
   });
 });

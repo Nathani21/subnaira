@@ -98,3 +98,33 @@ export function reminderTimingText(settings: Settings): string {
   }
   return `${when}, at ${settings.reminderHour}:00`;
 }
+
+
+/** The "days before" choices offered on the Settings screen. */
+export const REMINDER_DAY_OPTIONS: readonly number[] = [0, 1, 2, 3, 7];
+
+/** The reminder times offered on the Settings screen (hours, 24-hour clock). */
+export const REMINDER_HOUR_OPTIONS: readonly number[] = [7, 9, 12, 18, 21];
+
+/**
+ * A short label for a "days before" choice: "On the day", "1 day before", "3 days before".
+ *
+ * @param days - Days before the charge, 0 or more.
+ * @returns The label.
+ */
+export function daysBeforeLabel(days: number): string {
+  if (days === 0) {
+    return 'On the day';
+  }
+  return days === 1 ? '1 day before' : `${days} days before`;
+}
+
+/**
+ * A short label for a reminder hour: "7:00", "18:00".
+ *
+ * @param hour - Hour of the day, 0 to 23.
+ * @returns The label.
+ */
+export function hourLabel(hour: number): string {
+  return `${hour}:00`;
+}
