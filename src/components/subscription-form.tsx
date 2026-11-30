@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { AppButton } from '@/components/app-button';
+import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -143,13 +144,13 @@ export function SubscriptionForm({
         />
       </Field>
 
-      <Field label="First charge" hint="As YYYY-MM-DD, like 2026-01-31" error={errors.firstCharge}>
-        <FormInput
+      <Field
+        label="First charge"
+        hint="Any charge date, past or upcoming. The app works out the rest."
+        error={errors.firstCharge}>
+        <DateField
           value={draft.firstCharge}
-          onChangeText={(firstCharge) => update({ firstCharge })}
-          placeholder="2026-01-31"
-          autoCapitalize="none"
-          autoCorrect={false}
+          onChange={(firstCharge) => update({ firstCharge })}
           accessibilityLabel="First charge date"
           hasError={errors.firstCharge !== undefined}
         />
