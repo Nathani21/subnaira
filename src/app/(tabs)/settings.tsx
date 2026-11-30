@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,13 +8,13 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import {
-    daysBeforeLabel,
-    defaultSettings,
-    hourLabel,
-    REMINDER_DAY_OPTIONS,
-    REMINDER_HOUR_OPTIONS,
-    reminderTimingText,
-    type Settings,
+  daysBeforeLabel,
+  defaultSettings,
+  hourLabel,
+  REMINDER_DAY_OPTIONS,
+  REMINDER_HOUR_OPTIONS,
+  reminderTimingText,
+  type Settings,
 } from '@/lib/settings';
 
 const DAY_CHOICES = REMINDER_DAY_OPTIONS.map((days) => ({ value: days, label: daysBeforeLabel(days) }));
@@ -21,10 +22,17 @@ const HOUR_CHOICES = REMINDER_HOUR_OPTIONS.map((hour) => ({ value: hour, label: 
 
 export default function SettingsScreen() {
   const { state, save } = useSettings();
-  // If saved settings can't be read, still show the choices (starting from the defaults): saving
-  // a new choice replaces the bad settings, so the problem is fixable from here.
-  const settings = state.status === 'ready' ? state.settings : defaultSettings();
-  const change = (patch: Partial<Settings>) => save({ ...settings, ...patch });
+  // The user's latest choice, kept here so it survives a failed save and so a second tap builds
+  // on the first even if the first save hasn't finished.
+  const [chosen, setChosen] = useState<Settings | null>(null);
+  // Before any choice: what was loaded. If saved settings can't be read, the defaults are shown and
+  // choosing an option saves fresh settings, so the problem is fixable from here.
+  const settings = chosen ?? (state.status === 'ready' ? state.settings : defaultSettings());
+  const change = (patch: Partial<Settings>) => {
+    const next = { ...settings, ...patch };
+    setChosen(next);
+    void save(next);
+  };
 
   return (
     <ThemedView style={styles.container}>
@@ -40,7 +48,7 @@ export default function SettingsScreen() {
             </ThemedView>
           )}
 
-          {state.status !== 'loading' && (
+          {(state.status !== 'loading' || chosen !== null) && (
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="smallBold">Renewal reminders</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
