@@ -1,17 +1,16 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors } from '@/constants/theme';
 
-SplashScreen.preventAutoHideAsync();
-
-/** Root layout: keyboard handling, theme, splash overlay, and a Stack holding the tabs and modal screens. */
+/**
+ * Root layout: keyboard handling, theme, status bar, and a Stack holding the tabs and modal screens.
+ * The native splash screen (green ₦, set in app.json) hides by itself once the app is ready.
+ */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const background = Colors[colorScheme === 'dark' ? 'dark' : 'light'].background;
@@ -28,7 +27,6 @@ export default function RootLayout() {
     <KeyboardProvider>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <StatusBar style="auto" />
-        <AnimatedSplashOverlay />
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="subscription" options={{ presentation: 'modal', title: 'Add subscription' }} />
