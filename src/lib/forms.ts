@@ -62,6 +62,8 @@ export interface SubscriptionDraft {
   currency: Currency;
   cycle: BillingCycle;
   firstCharge: string;
+  /** True when the subscription is a free trial; `firstCharge` is then the day the trial ends. */
+  freeTrial?: boolean;
 }
 
 /** Form fields that can have an error message. */
@@ -95,17 +97,19 @@ export function validateDraft(
   if (!amount.ok || Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
-  return {
-    ok: true,
-    subscription: {
-      id,
-      name,
-      amount: amount.value,
-      currency: draft.currency,
-      cycle: draft.cycle,
-      firstCharge: draft.firstCharge,
-    },
+  const subscription: Subscription = {
+    id,
+    name,
+    amount: amount.value,
+    currency: draft.currency,
+    cycle: draft.cycle,
+    firstCharge: draft.firstCharge,
   };
+  // Stored only when true, as the saved-data format expects.
+  if (draft.freeTrial === true) {
+    subscription.freeTrial = true;
+  }
+  return { ok: true, subscription };
 }
 
 /**
