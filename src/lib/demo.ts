@@ -8,7 +8,7 @@ import type { SavedData } from './subscriptions';
  */
 export function demoData(): SavedData {
   return {
-    version: 1,
+    version: 2,
     rateKoboPerDollar: 150_000, // ₦1,500 per dollar, an example rate
     subscriptions: [
       { id: 'demo-netflix', name: 'Netflix', amount: 1549, currency: 'USD', cycle: 'monthly', firstCharge: '2026-01-05' },

@@ -12,14 +12,26 @@ export interface Subscription {
   amount: number;
   currency: Currency;
   cycle: BillingCycle;
-  /** The date of the first charge, "YYYY-MM-DD". */
+  /**
+   * The date of the first charge, "YYYY-MM-DD". For a free trial, this is the day the trial ends
+   * and the first payment is taken.
+   */
   firstCharge: IsoDate;
+  /** Present (and true) only for a free trial: nothing is paid until `firstCharge`. */
+  freeTrial?: true;
 }
+
+/**
+ * The saved-data format this version of the app writes.
+ * - 1: the original format.
+ * - 2: subscriptions may be marked as a free trial (`freeTrial: true`).
+ */
+export const DATA_VERSION = 2;
 
 /** Everything the app saves on the phone. */
 export interface SavedData {
   /** Format version, so a future app version can upgrade old data instead of misreading it. */
-  version: 1;
+  version: typeof DATA_VERSION;
   /** Naira per dollar in kobo (₦1,550.50 = 155050), or null until the user enters one. */
   rateKoboPerDollar: number | null;
   subscriptions: Subscription[];
@@ -33,19 +45,19 @@ const CYCLES: readonly BillingCycle[] = ['weekly', 'monthly', 'quarterly', 'year
 
 /** What a fresh install starts with. */
 export function emptySavedData(): SavedData {
-  return { version: 1, rateKoboPerDollar: null, subscriptions: [] };
+  return { version: DATA_VERSION, rateKoboPerDollar: null, subscriptions: [] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseSubscription(value: unknown, position: number): Subscription {
+function parseSubscription(value: unknown, position: number, version: 1 | 2): Subscription {
   const where = `Subscription ${position + 1}`;
   if (!isRecord(value)) {
     throw new RangeError(`${where} is not an object`);
   }
-  const { id, name, amount, currency, cycle, firstCharge } = value;
+  const { id, name, amount, currency, cycle, firstCharge, freeTrial } = value;
   if (typeof id !== 'string' || id.length === 0) {
     throw new RangeError(`${where} has no id`);
   }
@@ -64,17 +76,37 @@ function parseSubscription(value: unknown, position: number): Subscription {
   if (!isIsoDate(firstCharge)) {
     throw new RangeError(`${where} has an invalid first charge date`);
   }
-  // Rebuild the object so unexpected extra fields are dropped.
-  return { id, name, amount, currency: currency as Currency, cycle: cycle as BillingCycle, firstCharge };
+  // Version 1 had no trials: any `freeTrial` there is an unexpected extra field, dropped like the rest,
+  // so every version 1 subscription stays paid.
+  const trialFlag = version === 1 ? undefined : freeTrial;
+  if (trialFlag !== undefined && typeof trialFlag !== 'boolean') {
+    throw new RangeError(`${where} has an invalid free-trial flag`);
+  }
+  // Rebuild the object so unexpected extra fields are dropped. `freeTrial` is only kept when true,
+  // so a paid subscription looks the same whether it was saved with `false` or without the flag.
+  const subscription: Subscription = {
+    id,
+    name,
+    amount,
+    currency: currency as Currency,
+    cycle: cycle as BillingCycle,
+    firstCharge,
+  };
+  if (trialFlag === true) {
+    subscription.freeTrial = true;
+  }
+  return subscription;
 }
 
 /**
- * Reads saved data back from storage, checking every field.
+ * Reads saved data back from storage, checking every field, and upgrades older formats.
  *
  * Bad data is reported, never silently replaced, so a bug can't wipe the user's subscriptions.
+ * Version 1 data is upgraded to version 2: it has no free trials, so every subscription stays a paid
+ * one and only the version number changes. The upgraded data is written the next time the app saves.
  *
  * @param json - The stored text, or null if nothing has been saved yet.
- * @returns The saved data, or empty data when nothing was saved.
+ * @returns The saved data in the current format (`DATA_VERSION`), or empty data when nothing was saved.
  * @throws RangeError with a message saying what is wrong if the text is not valid saved data
  * (not JSON, unknown version, bad rate, a bad subscription, or two subscriptions with the same id).
  */
@@ -91,9 +123,12 @@ export function parseSavedData(json: string | null): SavedData {
   if (!isRecord(raw)) {
     throw new RangeError('Saved data is not an object');
   }
-  if (raw.version !== 1) {
+  // Every version this app knows how to read. A newer version (from a newer app) is refused rather
+  // than misread.
+  const version = raw.version;
+  if (version !== 1 && version !== DATA_VERSION) {
     // Only numbers are shown: String() on an object from JSON can itself throw a TypeError.
-    const shown = typeof raw.version === 'number' ? ` ${raw.version}` : '';
+    const shown = typeof version === 'number' ? ` ${version}` : '';
     throw new RangeError(`Saved data has an unknown version${shown}`);
   }
   const rate = raw.rateKoboPerDollar;
@@ -103,7 +138,7 @@ export function parseSavedData(json: string | null): SavedData {
   if (!Array.isArray(raw.subscriptions)) {
     throw new RangeError('Saved subscriptions are not a list');
   }
-  const subscriptions = raw.subscriptions.map(parseSubscription);
+  const subscriptions = raw.subscriptions.map((item, position) => parseSubscription(item, position, version));
   const seen = new Set<string>();
   for (const subscription of subscriptions) {
     if (seen.has(subscription.id)) {
@@ -111,15 +146,15 @@ export function parseSavedData(json: string | null): SavedData {
     }
     seen.add(subscription.id);
   }
-  return { version: 1, rateKoboPerDollar: rate, subscriptions };
+  return { version: DATA_VERSION, rateKoboPerDollar: rate, subscriptions };
 }
 
 /**
- * Turns saved data into text for storage. `parseSavedData` reads it back.
+ * Turns saved data into text for storage, always in the current format. `parseSavedData` reads it back.
  *
  * @param data - The data to save.
  * @returns JSON text.
  */
 export function serializeSavedData(data: SavedData): string {
-  return JSON.stringify(data);
+  return JSON.stringify({ ...data, version: DATA_VERSION });
 }

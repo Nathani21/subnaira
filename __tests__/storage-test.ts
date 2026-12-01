@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 const data: SavedData = {
-  version: 1,
+  version: 2,
   rateKoboPerDollar: 155_050,
   subscriptions: [
     { id: 'sub-1', name: 'Netflix', amount: 1549, currency: 'USD', cycle: 'monthly', firstCharge: '2026-01-31' },
