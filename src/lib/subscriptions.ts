@@ -52,7 +52,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseSubscription(value: unknown, position: number): Subscription {
+function parseSubscription(value: unknown, position: number, version: 1 | 2): Subscription {
   const where = `Subscription ${position + 1}`;
   if (!isRecord(value)) {
     throw new RangeError(`${where} is not an object`);
@@ -76,7 +76,10 @@ function parseSubscription(value: unknown, position: number): Subscription {
   if (!isIsoDate(firstCharge)) {
     throw new RangeError(`${where} has an invalid first charge date`);
   }
-  if (freeTrial !== undefined && typeof freeTrial !== 'boolean') {
+  // Version 1 had no trials: any `freeTrial` there is an unexpected extra field, dropped like the rest,
+  // so every version 1 subscription stays paid.
+  const trialFlag = version === 1 ? undefined : freeTrial;
+  if (trialFlag !== undefined && typeof trialFlag !== 'boolean') {
     throw new RangeError(`${where} has an invalid free-trial flag`);
   }
   // Rebuild the object so unexpected extra fields are dropped. `freeTrial` is only kept when true,
@@ -89,7 +92,7 @@ function parseSubscription(value: unknown, position: number): Subscription {
     cycle: cycle as BillingCycle,
     firstCharge,
   };
-  if (freeTrial === true) {
+  if (trialFlag === true) {
     subscription.freeTrial = true;
   }
   return subscription;
@@ -122,9 +125,10 @@ export function parseSavedData(json: string | null): SavedData {
   }
   // Every version this app knows how to read. A newer version (from a newer app) is refused rather
   // than misread.
-  if (raw.version !== 1 && raw.version !== DATA_VERSION) {
+  const version = raw.version;
+  if (version !== 1 && version !== DATA_VERSION) {
     // Only numbers are shown: String() on an object from JSON can itself throw a TypeError.
-    const shown = typeof raw.version === 'number' ? ` ${raw.version}` : '';
+    const shown = typeof version === 'number' ? ` ${version}` : '';
     throw new RangeError(`Saved data has an unknown version${shown}`);
   }
   const rate = raw.rateKoboPerDollar;
@@ -134,7 +138,7 @@ export function parseSavedData(json: string | null): SavedData {
   if (!Array.isArray(raw.subscriptions)) {
     throw new RangeError('Saved subscriptions are not a list');
   }
-  const subscriptions = raw.subscriptions.map(parseSubscription);
+  const subscriptions = raw.subscriptions.map((item, position) => parseSubscription(item, position, version));
   const seen = new Set<string>();
   for (const subscription of subscriptions) {
     if (seen.has(subscription.id)) {

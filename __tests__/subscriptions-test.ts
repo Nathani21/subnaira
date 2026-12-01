@@ -138,6 +138,16 @@ describe('upgrading version 1 data', () => {
     expect(parseSavedData(json)).toEqual(parseSavedData(versionOne));
   });
 
+    it('keeps version 1 subscriptions paid even if they carry a freeTrial field', () => {
+    const odd = JSON.stringify({ version: 1, rateKoboPerDollar: null, subscriptions: [{ ...netflix, freeTrial: true }] });
+    expect(parseSavedData(odd).subscriptions).toEqual([netflix]);
+  });
+
+  it('drops any freeTrial field from version 1 data instead of rejecting it', () => {
+    const odd = JSON.stringify({ version: 1, rateKoboPerDollar: null, subscriptions: [{ ...netflix, freeTrial: 'yes' }] });
+    expect(parseSavedData(odd).subscriptions).toEqual([netflix]);
+  });
+  
   it('still rejects bad version 1 data', () => {
     const bad = JSON.stringify({ version: 1, rateKoboPerDollar: 0, subscriptions: [] });
     expect(() => parseSavedData(bad)).toThrow(RangeError);
