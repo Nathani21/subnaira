@@ -20,7 +20,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 - **Monthly total in Naira.** Weekly, monthly, quarterly and yearly charges are all spread over a month, and dollar subscriptions are converted at the rate you set
 - **Soonest charge first.** "Tomorrow", "In 3 days"… for every subscription
 - **Bubbles view.** Each subscription is a bubble sized by what it costs you per month (green for Naira, blue for dollars), so the expensive ones stand out, with quick facts like how much of your spending is in dollars and what it adds up to in a year
-- **Renewal reminders.** A notification the day before each charge at 9:00, e.g. *"Netflix renews tomorrow: $15.49 (about ₦23,235)"*
+- **Renewal reminders.** A notification before each charge, e.g. *"Netflix renews tomorrow: $15.49 (about ₦23,235)"*. Choose how many days before and what time in Settings
 - **Add, edit and delete** subscriptions, with friendly validation that never throws away what you typed
 - **Demo data** to try the app in one tap
 
@@ -32,7 +32,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 | Storage | AsyncStorage, one versioned JSON document, validated on every read and write |
 | Charts | Circle packing with `d3-hierarchy`, drawn with `react-native-svg` |
 | Reminders | `expo-notifications` local notifications (no push server needed) |
-| Tests | Jest (`jest-expo`), 361 tests |
+| Tests | Jest (`jest-expo`), 425 tests |
 | CI | GitHub Actions: type check + tests on every pull request |
 | Review | Every change goes through a pull request reviewed by CodeRabbit; `main` is protected |
 
@@ -83,7 +83,7 @@ npm run typecheck   # TypeScript check
 - [x] Add, edit, delete
 - [x] Renewal reminders
 - [x] Date picker
-- [ ] Settings (reminder day and time)
+- [x] Settings (reminder day and time)
 - [ ] Free-trial calendar with reminders before a trial turns paid
 - [ ] Service logos
 - [ ] Bubble themes, including seasonal ones
