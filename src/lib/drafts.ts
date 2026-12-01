@@ -22,16 +22,20 @@ export function amountToText(amount: number): string {
  * Fills the form with an existing subscription, for editing.
  *
  * @param subscription - The subscription to edit.
- * @returns A draft that `validateDraft` turns back into the same subscription.
+ * @returns A draft that `validateDraft` turns back into the same subscription (a free trial stays one).
  */
 export function draftFromSubscription(subscription: Subscription): SubscriptionDraft {
-  return {
+  const draft: SubscriptionDraft = {
     name: subscription.name,
     amountText: amountToText(subscription.amount),
     currency: subscription.currency,
     cycle: subscription.cycle,
     firstCharge: subscription.firstCharge,
   };
+  if (subscription.freeTrial === true) {
+    draft.freeTrial = true;
+  }
+  return draft;
 }
 
 /**

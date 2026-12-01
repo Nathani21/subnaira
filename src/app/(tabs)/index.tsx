@@ -18,6 +18,7 @@ import { displayAmount, displayNaira } from '@/lib/display';
 import { setExchangeRate } from '@/lib/forms';
 import { chargeLabel, cycleLabel } from '@/lib/labels';
 import type { SavedData } from '@/lib/subscriptions';
+import { freeTrialLabel } from '@/lib/trials';
 import { type Summary, summarize } from '@/lib/summary';
 
 export default function HomeScreen() {
@@ -136,7 +137,7 @@ function Overview({
                 <View style={styles.rowSide}>
                   <ThemedText>{subscription.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {chargeLabel(row.daysUntil)}
+                    {freeTrialLabel(subscription, today) ?? chargeLabel(row.daysUntil)}
                   </ThemedText>
                 </View>
                 <View style={[styles.rowSide, styles.rowRight]}>

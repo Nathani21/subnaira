@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { StyleSheet, Switch, TextInput, type TextInputProps, View } from 'react-native';
 
 import { AppButton } from '@/components/app-button';
 import { ChoiceRow } from '@/components/choice-row';
@@ -42,6 +42,7 @@ export function SubscriptionForm({
   /** Only when editing: deletes the subscription. Resolves like `onSave`. Asks for a second tap first. */
   onDelete?: () => Promise<string | null>;
 }) {
+  const theme = useTheme();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -101,6 +102,8 @@ export function SubscriptionForm({
     }
   };
 
+  const trial = draft.freeTrial === true;
+
   return (
     <View style={styles.form}>
       <Field label="Name" error={errors.name}>
@@ -145,14 +148,33 @@ export function SubscriptionForm({
         />
       </Field>
 
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <ThemedText type="smallBold">Free trial</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing to pay until the trial ends.
+          </ThemedText>
+        </View>
+        <Switch
+          value={trial}
+          onValueChange={(freeTrial) => update({ freeTrial })}
+          trackColor={{ true: theme.accent }}
+          accessibilityLabel="Free trial"
+        />
+      </View>
+
       <Field
-        label="First charge"
-        hint="Any charge date, past or upcoming. The app works out the rest."
+        label={trial ? 'Trial ends' : 'First charge'}
+        hint={
+          trial
+            ? 'The day the free trial ends and the first payment is taken.'
+            : 'Any charge date, past or upcoming. The app works out the rest.'
+        }
         error={errors.firstCharge}>
         <DateField
           value={draft.firstCharge}
           onChange={(firstCharge) => update({ firstCharge })}
-          accessibilityLabel="First charge date"
+          accessibilityLabel={trial ? 'Trial end date' : 'First charge date'}
           hasError={errors.firstCharge !== undefined}
         />
       </Field>
@@ -221,7 +243,6 @@ function FormInput({ hasError, ...props }: TextInputProps & { hasError: boolean 
   );
 }
 
-
 const styles = StyleSheet.create({
   form: {
     gap: Spacing.four,
@@ -235,6 +256,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     fontSize: 16,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  switchText: {
+    flexShrink: 1,
+    gap: Spacing.half,
   },
   buttons: {
     flexDirection: 'row',
