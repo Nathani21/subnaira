@@ -30,7 +30,7 @@ const gym: Subscription = {
 };
 
 function data(subscriptions: Subscription[], rateKoboPerDollar: number | null = 155_050): SavedData {
-  return { version: 1, rateKoboPerDollar, subscriptions };
+  return { version: 2, rateKoboPerDollar, subscriptions };
 }
 
 describe('summarize', () => {
