@@ -171,3 +171,76 @@ describe('planReminders', () => {
     expect(() => planReminders(emptySavedData(), today, 1)).toThrow(RangeError);
   });
 });
+
+
+describe('free-trial reminders', () => {
+  const trial = sub({ name: 'Netflix', amount: 1549, currency: 'USD', firstCharge: '2026-12-15', freeTrial: true });
+
+  it('warns that the trial is ending, with the price in Naira when a rate is set', () => {
+    expect(planReminders(withSubs([trial], 150_000), '2026-11-29', 1)[0]).toEqual({
+      subscriptionId: 'sub-1',
+      date: '2026-12-14',
+      chargeDate: '2026-12-15',
+      title: 'Your Netflix free trial ends tomorrow',
+      body: "Cancel now if you don't want to pay $15.49 (about ₦23,235).",
+    });
+  });
+
+  it('shows only the dollar price when no rate is set', () => {
+    expect(planReminders(withSubs([trial]), '2026-11-29', 1)[0].body).toBe("Cancel now if you don't want to pay $15.49.");
+  });
+
+  it('shows a Naira trial in Naira', () => {
+    const showmax = sub({ name: 'Showmax', amount: 290_000, firstCharge: '2026-12-15', freeTrial: true });
+    expect(planReminders(withSubs([showmax]), '2026-11-29', 1)[0].body).toBe("Cancel now if you don't want to pay ₦2,900.");
+  });
+
+  it.each([
+    [0, 'ends today', '2026-12-15'],
+    [1, 'ends tomorrow', '2026-12-14'],
+    [3, 'ends in 3 days', '2026-12-12'],
+    [7, 'ends in 7 days', '2026-12-08'],
+  ])('with %i days of warning says "%s" on %s', (daysBefore, phrase, date) => {
+    const [reminder] = planReminders(withSubs([trial]), '2026-11-29', daysBefore);
+    expect(reminder.title).toBe(`Your Netflix free trial ${phrase}`);
+    expect(reminder.date).toBe(date);
+  });
+
+  it('uses the normal wording for the charges after the trial', () => {
+    const plan = planReminders(withSubs([trial], 150_000), '2026-11-29', 1);
+    expect(plan.map((r) => r.title)).toEqual([
+      'Your Netflix free trial ends tomorrow',
+      'Netflix renews tomorrow',
+      'Netflix renews tomorrow',
+      'Netflix renews tomorrow',
+      'Netflix renews tomorrow',
+    ]);
+    expect(plan[1].body).toBe('$15.49 (about ₦23,235)');
+  });
+
+  it('uses the normal wording once the trial has ended', () => {
+    const [reminder] = planReminders(withSubs([trial]), '2026-12-20', 1);
+    expect(reminder.chargeDate).toBe('2027-01-15');
+    expect(reminder.title).toBe('Netflix renews tomorrow');
+  });
+
+  it('moves on to the first paid charge when the trial reminder day has passed', () => {
+    const [reminder] = planReminders(withSubs([trial]), '2026-12-15', 1);
+    expect(reminder.chargeDate).toBe('2027-01-15');
+    expect(reminder.title).toBe('Netflix renews tomorrow');
+  });
+
+  it('keeps the normal wording for a paid subscription on the same day', () => {
+    const { freeTrial: _unused, ...paid } = trial;
+    expect(planReminders(withSubs([paid]), '2026-11-29', 1)[0].title).toBe('Netflix renews tomorrow');
+  });
+
+  it('sorts a trial among same-day reminders by name, not by its title', () => {
+    const data = withSubs([
+      sub({ id: 'paid', name: 'Netflix' }),
+      { ...trial, id: 'trial', name: 'Apple Music' },
+    ]);
+    // By title, "Netflix renews…" would come before "Your Apple Music…".
+    expect(planReminders(data, '2026-11-29', 1).slice(0, 2).map((r) => r.subscriptionId)).toEqual(['trial', 'paid']);
+  });
+});

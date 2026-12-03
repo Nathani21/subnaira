@@ -38,23 +38,46 @@ function addDays(date: IsoDate, days: number): IsoDate {
   return `${y}-${m}-${d}`;
 }
 
+/** "today", "tomorrow" or "in 3 days". */
 function whenText(daysBefore: number): string {
   if (daysBefore === 0) {
-    return 'renews today';
+    return 'today';
   }
   if (daysBefore === 1) {
-    return 'renews tomorrow';
+    return 'tomorrow';
   }
-  return `renews in ${daysBefore} days`;
+  return `in ${daysBefore} days`;
 }
 
-function bodyText(subscription: Subscription, rateKoboPerDollar: number | null): string {
+/** The amount, with roughly what a dollar amount comes to in Naira when a rate is set. */
+function priceText(subscription: Subscription, rateKoboPerDollar: number | null): string {
   const amount = displayAmount(subscription.amount, subscription.currency);
   if (subscription.currency === 'USD' && rateKoboPerDollar !== null) {
     const naira = displayNaira(toKobo(subscription.amount, 'USD', rateKoboPerDollar));
     return `${amount} (about ${naira})`;
   }
   return amount;
+}
+
+/**
+ * The words of one reminder. The charge that ends a free trial gets its own wording, since that is
+ * the last chance to cancel before paying; every later charge is a normal renewal.
+ */
+function reminderText(
+  subscription: Subscription,
+  chargeDate: IsoDate,
+  daysBefore: number,
+  rateKoboPerDollar: number | null,
+): { title: string; body: string } {
+  const when = whenText(daysBefore);
+  const price = priceText(subscription, rateKoboPerDollar);
+  if (subscription.freeTrial === true && chargeDate === subscription.firstCharge) {
+    return {
+      title: `Your ${subscription.name} free trial ends ${when}`,
+      body: `Cancel now if you don't want to pay ${price}.`,
+    };
+  }
+  return { title: `${subscription.name} renews ${when}`, body: price };
 }
 
 /** Plain character-by-character order; right for "YYYY-MM-DD" dates and for ids. */
@@ -97,16 +120,15 @@ function planAll(data: SavedData, today: IsoDate, daysBefore: number): Reminder[
         subscriptionId: subscription.id,
         date: addDays(chargeDate, -daysBefore),
         chargeDate,
-        title: `${subscription.name} ${whenText(daysBefore)}`,
-        body: bodyText(subscription, data.rateKoboPerDollar),
+        ...reminderText(subscription, chargeDate, daysBefore, data.rateKoboPerDollar),
       };
       items.push({ reminder, name: subscription.name });
       chargeDate = next(addDays(chargeDate, 1));
     }
     return items;
   });
-  // Ties are broken by the subscription's own name (not the title, where "renews…" would change the
-  // order of "Netflix" and "Netflix Premium"), then by id so the order is always the same.
+  // Ties are broken by the subscription's own name (not the title, where "renews…" or "Your … free
+  // trial" would change the order), then by id so the order is always the same.
   planned.sort(
     (a, b) =>
       compareText(a.reminder.date, b.reminder.date) ||
