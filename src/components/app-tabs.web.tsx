@@ -73,8 +73,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
     borderRadius: Spacing.five,
     flexDirection: 'row',
+    // Wraps onto a second line on narrow screens, so every tab stays reachable.
+    flexWrap: 'wrap',
     alignItems: 'center',
     flexGrow: 1,
+    // Web views don't shrink by default; without this the bar grows past the screen instead of wrapping.
+    flexShrink: 1,
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
   },
