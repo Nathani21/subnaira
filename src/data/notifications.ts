@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
 import type { ScheduledReminder } from '@/lib/reminders';
 
 /** Whether the app may show reminders on this phone. */
@@ -71,23 +72,37 @@ export async function askForReminders(): Promise<ReminderStatus> {
   return toStatus(await Notifications.requestPermissionsAsync());
 }
 
+/**
+ * Cancels every scheduled renewal reminder and nothing else, so other kinds of notification survive
+ * a re-plan. Also finds reminders scheduled before they had names (they carry a `subscriptionId` too).
+ */
+async function cancelReminders(): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const request of scheduled) {
+    if (isReminderData(request.content.data)) {
+      await Notifications.cancelScheduledNotificationAsync(request.identifier);
+    }
+  }
+}
+
 // Each sync waits for the one before, so two can never mix their cancels and schedules.
 let queue: Promise<void> = Promise.resolve();
 
 /**
- * Replaces every scheduled reminder with `reminders`.
+ * Replaces every scheduled reminder with `reminders`. Other kinds of notification are left alone.
  *
  * @param reminders - From `reminderSchedule`; all in the future.
  */
 export function scheduleReminders(reminders: readonly ScheduledReminder[]): Promise<void> {
   const run = queue.then(async () => {
     await setUpOnce();
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    await cancelReminders();
     // Each reminder is scheduled on its own, so one failure doesn't stop the rest.
     const failures: unknown[] = [];
     for (const reminder of reminders) {
       try {
         await Notifications.scheduleNotificationAsync({
+          identifier: reminderIdentifier(reminder),
           content: {
             title: reminder.title,
             body: reminder.body,
