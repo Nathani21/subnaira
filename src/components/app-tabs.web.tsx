@@ -1,5 +1,5 @@
 import { TabList, TabListProps, Tabs, TabSlot, TabTrigger, TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -49,14 +49,15 @@ export function TabButton({ children, isFocused, ref: _ref, ...props }: TabTrigg
 
 export function CustomTabList(props: TabListProps) {
   return (
-    <View {...props} style={styles.tabListContainer}>
+    // ThemedView, not View, so the strip around the bar has the page background instead of blank white.
+    <ThemedView {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
         <ThemedText type="smallBold" style={styles.brandText}>
           Subnaira
         </ThemedText>
         {props.children}
       </ThemedView>
-    </View>
+    </ThemedView>
   );
 }
 
