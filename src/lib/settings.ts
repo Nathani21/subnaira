@@ -5,13 +5,15 @@ export interface Settings {
   version: 1;
   /** Days of warning before each charge, 0 (on the day) to `MAX_DAYS_BEFORE`. */
   reminderDaysBefore: number;
-  /** Hour of the day reminders appear, 0 to 23, phone's local time. */
+  /** Hour of the day reminders appear, 0 to 23, phone's local time. Roundups come at this hour too. */
   reminderHour: number;
+  /** Whether the monthly roundup notification comes on the last day of each month. */
+  monthlyRoundup: boolean;
 }
 
-/** What a new install starts with: the day before, at 9:00. */
+/** What a new install starts with: the day before, at 9:00, with the monthly roundup on. */
 export function defaultSettings(): Settings {
-  return { version: 1, reminderDaysBefore: REMINDER_DAYS_BEFORE, reminderHour: REMINDER_HOUR };
+  return { version: 1, reminderDaysBefore: REMINDER_DAYS_BEFORE, reminderHour: REMINDER_HOUR, monthlyRoundup: true };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,6 +30,13 @@ function checkDaysBefore(value: unknown): number {
 function checkHour(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 23) {
     throw new RangeError('Reminder hour must be a whole number from 0 to 23');
+  }
+  return value;
+}
+
+function checkSwitch(value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw new RangeError('Monthly roundup must be true or false');
   }
   return value;
 }
@@ -64,6 +73,7 @@ export function parseSettings(json: string | null): Settings {
     reminderDaysBefore:
       raw.reminderDaysBefore === undefined ? defaults.reminderDaysBefore : checkDaysBefore(raw.reminderDaysBefore),
     reminderHour: raw.reminderHour === undefined ? defaults.reminderHour : checkHour(raw.reminderHour),
+    monthlyRoundup: raw.monthlyRoundup === undefined ? defaults.monthlyRoundup : checkSwitch(raw.monthlyRoundup),
   };
 }
 
@@ -79,6 +89,7 @@ export function serializeSettings(settings: Settings): string {
     version: 1,
     reminderDaysBefore: checkDaysBefore(settings.reminderDaysBefore),
     reminderHour: checkHour(settings.reminderHour),
+    monthlyRoundup: checkSwitch(settings.monthlyRoundup),
   });
 }
 
@@ -98,7 +109,6 @@ export function reminderTimingText(settings: Settings): string {
   }
   return `${when}, at ${settings.reminderHour}:00`;
 }
-
 
 /** The "days before" choices offered on the Settings screen. */
 export const REMINDER_DAY_OPTIONS: readonly number[] = [0, 1, 2, 3, 7];

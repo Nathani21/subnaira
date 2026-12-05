@@ -8,11 +8,14 @@ import {
   REMINDER_HOUR_OPTIONS,
   reminderTimingText,
   serializeSettings,
+  type Settings,
 } from '../src/lib/settings';
 
+const settings = (overrides: Partial<Settings>): Settings => ({ ...defaultSettings(), ...overrides });
+
 describe('defaultSettings', () => {
-  it('reminds the day before at 9:00', () => {
-    expect(defaultSettings()).toEqual({ version: 1, reminderDaysBefore: 1, reminderHour: 9 });
+  it('reminds the day before at 9:00, with the monthly roundup on', () => {
+    expect(defaultSettings()).toEqual({ version: 1, reminderDaysBefore: 1, reminderHour: 9, monthlyRoundup: true });
   });
 });
 
@@ -22,16 +25,26 @@ describe('parseSettings', () => {
   });
 
   it('reads saved settings', () => {
-    expect(parseSettings('{"version":1,"reminderDaysBefore":3,"reminderHour":18}')).toEqual({
+    expect(parseSettings('{"version":1,"reminderDaysBefore":3,"reminderHour":18,"monthlyRoundup":false}')).toEqual({
       version: 1,
       reminderDaysBefore: 3,
       reminderHour: 18,
+      monthlyRoundup: false,
     });
   });
 
   it('fills in missing settings with their defaults', () => {
     expect(parseSettings('{"version":1}')).toEqual(defaultSettings());
-    expect(parseSettings('{"version":1,"reminderHour":7}')).toEqual({ version: 1, reminderDaysBefore: 1, reminderHour: 7 });
+    expect(parseSettings('{"version":1,"reminderHour":7}')).toEqual(settings({ reminderHour: 7 }));
+  });
+
+  it('turns the roundup on for settings saved before it existed', () => {
+    expect(parseSettings('{"version":1,"reminderDaysBefore":3,"reminderHour":18}')).toEqual({
+      version: 1,
+      reminderDaysBefore: 3,
+      reminderHour: 18,
+      monthlyRoundup: true,
+    });
   });
 
   it('accepts the edges of each range', () => {
@@ -56,6 +69,9 @@ describe('parseSettings', () => {
     ['hour 24', '{"version":1,"reminderHour":24}'],
     ['a negative hour', '{"version":1,"reminderHour":-1}'],
     ['a fractional hour', '{"version":1,"reminderHour":9.5}'],
+    ['the roundup as text', '{"version":1,"monthlyRoundup":"true"}'],
+    ['the roundup as a number', '{"version":1,"monthlyRoundup":1}'],
+    ['the roundup as null', '{"version":1,"monthlyRoundup":null}'],
   ])('rejects %s', (_name, json) => {
     expect(() => parseSettings(json)).toThrow(RangeError);
   });
@@ -66,17 +82,20 @@ describe('parseSettings', () => {
 });
 
 describe('serializeSettings', () => {
-  it('round-trips through parseSettings', () => {
-    const settings = { version: 1 as const, reminderDaysBefore: 2, reminderHour: 20 };
-    expect(parseSettings(serializeSettings(settings))).toEqual(settings);
+  it.each([
+    ['with the roundup on', settings({ reminderDaysBefore: 2, reminderHour: 20 })],
+    ['with the roundup off', settings({ reminderDaysBefore: 0, reminderHour: 7, monthlyRoundup: false })],
+  ])('round-trips through parseSettings %s', (_name, value) => {
+    expect(parseSettings(serializeSettings(value))).toEqual(value);
   });
 
   it.each([
-    ['NaN days', { version: 1 as const, reminderDaysBefore: Number.NaN, reminderHour: 9 }],
-    ['an Infinity hour', { version: 1 as const, reminderDaysBefore: 1, reminderHour: Number.POSITIVE_INFINITY }],
-    ['hour 24', { version: 1 as const, reminderDaysBefore: 1, reminderHour: 24 }],
-  ])('refuses to save %s', (_name, settings) => {
-    expect(() => serializeSettings(settings)).toThrow(RangeError);
+    ['NaN days', settings({ reminderDaysBefore: Number.NaN })],
+    ['an Infinity hour', settings({ reminderHour: Number.POSITIVE_INFINITY })],
+    ['hour 24', settings({ reminderHour: 24 })],
+    ['a roundup that is not true or false', { ...defaultSettings(), monthlyRoundup: 'yes' as unknown as boolean }],
+  ])('refuses to save %s', (_name, value) => {
+    expect(() => serializeSettings(value)).toThrow(RangeError);
   });
 });
 
@@ -86,16 +105,15 @@ describe('reminderTimingText', () => {
     [1, 9, 'the day before each charge, at 9:00'],
     [3, 18, '3 days before each charge, at 18:00'],
   ])('describes %i days at %i:00', (reminderDaysBefore, reminderHour, expected) => {
-    expect(reminderTimingText({ version: 1, reminderDaysBefore, reminderHour })).toBe(expected);
+    expect(reminderTimingText(settings({ reminderDaysBefore, reminderHour }))).toBe(expected);
   });
 });
-
 
 describe('choices on the Settings screen', () => {
   it('only offers values that settings accept', () => {
     for (const reminderDaysBefore of REMINDER_DAY_OPTIONS) {
       for (const reminderHour of REMINDER_HOUR_OPTIONS) {
-        expect(() => serializeSettings({ version: 1, reminderDaysBefore, reminderHour })).not.toThrow();
+        expect(() => serializeSettings(settings({ reminderDaysBefore, reminderHour }))).not.toThrow();
       }
     }
   });

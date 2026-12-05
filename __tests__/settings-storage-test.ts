@@ -17,7 +17,7 @@ describe('settings storage', () => {
   });
 
   it('loads what was saved', async () => {
-    const settings = { version: 1 as const, reminderDaysBefore: 3, reminderHour: 18 };
+    const settings = { ...defaultSettings(), reminderDaysBefore: 3, reminderHour: 18, monthlyRoundup: false };
     await saveSettings(settings);
     await expect(loadSettings()).resolves.toEqual(settings);
   });
@@ -30,7 +30,7 @@ describe('settings storage', () => {
   });
 
   it('writes nothing when the settings are invalid', async () => {
-    await expect(saveSettings({ version: 1, reminderDaysBefore: 99, reminderHour: 9 })).rejects.toThrow(RangeError);
+    await expect(saveSettings({ ...defaultSettings(), reminderDaysBefore: 99 })).rejects.toThrow(RangeError);
     await expect(AsyncStorage.getItem(SETTINGS_KEY)).resolves.toBeNull();
   });
 
