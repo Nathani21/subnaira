@@ -96,6 +96,34 @@ describe('monthRoundup', () => {
       body: '5 payments in total. Your wallet felt every one 😮‍💨',
     });
   });
+  
+  it('converts each dollar charge to the nearest kobo before adding them up', () => {
+    // At ₦1,500.50/$, one cent is 1,500.5 kobo, which rounds to 1,501. Two charges make ₦30.02, not ₦30.01.
+    const a = sub({ id: 'a', name: 'Tiny A', amount: 1, currency: 'USD', firstCharge: '2026-01-05' });
+    const b = sub({ id: 'b', name: 'Tiny B', amount: 1, currency: 'USD', firstCharge: '2026-01-06' });
+    expect(monthRoundup(withSubs([a, b], 150_050), november)?.title).toBe('November: ₦30.02 on subscriptions 💸');
+  });
+
+  it("compares each subscription's total for the month, not single payments", () => {
+    const gym = sub({ id: 'gym', name: 'Gym', amount: 1_000_000, cycle: 'weekly', firstCharge: '2026-11-02' });
+    const showmax = sub({ id: 'show', name: 'Showmax', amount: 500_000, firstCharge: '2026-01-20' });
+    expect(monthRoundup(withSubs([gym, showmax]), november)).toEqual({
+      title: 'November: ₦55,000 on subscriptions 💸',
+      body: 'Gym alone was ₦50,000 of it. Hope it was worth it 🍿',
+    });
+  });
+
+  it('is null for a month with only ₦0 charges', () => {
+    expect(monthRoundup(withSubs([sub({ amount: 0 })]), november)).toBeNull();
+  });
+
+  it('ignores a free trial that ends at ₦0 (there is no bill)', () => {
+    const freeApp = sub({ id: 'free', name: 'Free app', amount: 0, firstCharge: '2026-11-20', freeTrial: true });
+    expect(monthRoundup(withSubs([dstv, freeApp]), november)).toEqual({
+      title: 'November: ₦19,000 on subscriptions 💸',
+      body: 'Just one payment: DStv Compact, ₦19,000. Very disciplined 👏',
+    });
+  });
 });
 
 describe('roundupIdentifier', () => {

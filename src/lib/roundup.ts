@@ -48,12 +48,15 @@ function paymentsIn(data: SavedData, month: CalendarMonth): Payment[] {
   return Object.keys(entries)
     .sort()
     .flatMap((day) =>
-      entries[day].map(({ subscription, kind }) => ({
-        day,
-        subscription,
-        trialEnd: kind === 'trialEnd',
-        kobo: koboOf(subscription, data.rateKoboPerDollar),
-      })),
+      entries[day]
+        // A ₦0 / $0 charge isn't a payment: it doesn't count, and a free "trial" that ends at ₦0 has no bill.
+        .filter(({ subscription }) => subscription.amount > 0)
+        .map(({ subscription, kind }) => ({
+          day,
+          subscription,
+          trialEnd: kind === 'trialEnd',
+          kobo: koboOf(subscription, data.rateKoboPerDollar),
+        })),
     );
 }
 
@@ -76,12 +79,24 @@ function busiestWeek(payments: readonly Payment[]): number {
  */
 function funnyLines(payments: readonly Payment[], totalKobo: number, dollarKobo: number): string[] {
   const lines: string[] = [];
-  const priced = payments.filter((payment) => payment.kobo !== null);
-  // "X alone was…" only makes sense when more than one subscription was paid.
+  // "X alone was…" compares each subscription's total for the month (a weekly one counts every
+  // payment), and only makes sense when more than one subscription was paid.
+  const perSubscription = new Map<string, { name: string; kobo: number }>();
+  for (const payment of payments) {
+    if (payment.kobo !== null) {
+      const sofar = perSubscription.get(payment.subscription.id)?.kobo ?? 0;
+      perSubscription.set(payment.subscription.id, { name: payment.subscription.name, kobo: sofar + payment.kobo });
+    }
+  }
   const subscriptions = new Set(payments.map((payment) => payment.subscription.id));
-  if (subscriptions.size >= 2 && priced.length > 0) {
-    const biggest = priced.reduce((a, b) => ((b.kobo ?? 0) > (a.kobo ?? 0) ? b : a));
-    lines.push(`${biggest.subscription.name} alone was ${displayNaira(biggest.kobo ?? 0)} of it. Hope it was worth it 🍿`);
+  let biggest: { name: string; kobo: number } | null = null;
+  for (const total of perSubscription.values()) {
+    if (biggest === null || total.kobo > biggest.kobo) {
+      biggest = total;
+    }
+  }
+  if (subscriptions.size >= 2 && biggest !== null) {
+    lines.push(`${biggest.name} alone was ${displayNaira(biggest.kobo)} of it. Hope it was worth it 🍿`);
   }
   if (totalKobo > 0 && dollarKobo * 2 >= totalKobo) {
     const percent = Math.round((dollarKobo / totalKobo) * 100);
