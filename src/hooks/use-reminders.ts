@@ -2,9 +2,16 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { askForReminders, getReminderStatus, type ReminderStatus, scheduleReminders } from '@/data/notifications';
+import {
+  askForReminders,
+  getReminderStatus,
+  type ReminderStatus,
+  scheduleReminders,
+  scheduleRoundups,
+} from '@/data/notifications';
 import { useToday } from '@/hooks/use-today';
 import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
+import { roundupSchedule, type ScheduledRoundup } from '@/lib/roundup';
 import type { Settings } from '@/lib/settings';
 import type { SavedData } from '@/lib/subscriptions';
 
@@ -13,10 +20,11 @@ function errorText(error: unknown): string {
 }
 
 /**
- * Keeps the phone's scheduled reminders in step with the saved data, once the user has allowed them.
+ * Keeps the phone's scheduled reminders and monthly roundups in step with the saved data and
+ * settings, once the user has allowed notifications.
  *
  * @param data - The saved data, or null while it isn't available.
- * @param settings - When reminders come, or null while the settings aren't available.
+ * @param settings - When reminders come and whether roundups are on, or null while the settings aren't available.
  * @returns The permission status ('checking' until known), the next reminder, today's date, any error,
  * and `turnOn`.
  */
@@ -69,17 +77,21 @@ export function useReminders(data: SavedData | null, settings: Settings | null) 
     }
     let active = true;
     let schedule: ScheduledReminder[];
+    let roundups: ScheduledRoundup[];
     try {
       // Always the real clock: checkedAt only says when to re-plan, and may be older than this run.
-      schedule = reminderSchedule(data, today, new Date(), {
+      const now = new Date();
+      schedule = reminderSchedule(data, today, now, {
         daysBefore: settings.reminderDaysBefore,
         hour: settings.reminderHour,
       });
+      // Switched off: an empty list, which cancels any roundups already scheduled.
+      roundups = settings.monthlyRoundup ? roundupSchedule(data, today, now, settings.reminderHour) : [];
     } catch (reason) {
       setError(`Couldn't plan reminders (${errorText(reason)}).`);
       return;
     }
-    scheduleReminders(schedule).then(
+    Promise.all([scheduleReminders(schedule), scheduleRoundups(roundups)]).then(
       () => {
         if (active) {
           setNext(schedule[0] ?? null);

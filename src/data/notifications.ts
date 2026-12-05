@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
 import type { ScheduledReminder } from '@/lib/reminders';
+import { isRoundupIdentifier, type ScheduledRoundup } from '@/lib/roundup';
 
 /** Whether the app may show reminders on this phone. */
 export type ReminderStatus = 'on' | 'off' | 'blocked' | 'unavailable';
@@ -72,57 +73,105 @@ export async function askForReminders(): Promise<ReminderStatus> {
   return toStatus(await Notifications.requestPermissionsAsync());
 }
 
-/**
- * Cancels every scheduled renewal reminder and nothing else, so other kinds of notification survive
- * a re-plan. Also finds reminders scheduled before they had names (they carry a `subscriptionId` too).
- */
-async function cancelReminders(): Promise<void> {
+/** Cancels every scheduled notification that `matches` picks, and leaves the rest alone. */
+async function cancelWhere(matches: (request: Notifications.NotificationRequest) => boolean): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   for (const request of scheduled) {
-    if (isReminderData(request.content.data)) {
+    if (matches(request)) {
       await Notifications.cancelScheduledNotificationAsync(request.identifier);
     }
   }
 }
 
-// Each sync waits for the one before, so two can never mix their cancels and schedules.
+/** One notification to schedule, whatever its kind. */
+interface Planned {
+  identifier: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  at: Date;
+}
+
+/**
+ * Schedules each notification on its own, so one failure doesn't stop the rest.
+ *
+ * @throws Error naming how many failed, after trying them all.
+ */
+async function scheduleEach(planned: readonly Planned[], what: string): Promise<void> {
+  const failures: unknown[] = [];
+  for (const item of planned) {
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: item.identifier,
+        content: { title: item.title, body: item.body, data: item.data },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: item.at,
+          ...(channelId === undefined ? {} : { channelId }),
+        },
+      });
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    const first = failures[0] instanceof Error ? failures[0].message : String(failures[0]);
+    throw new Error(`${failures.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`);
+  }
+}
+
+// Every sync waits for the one before, so two can never mix their cancels and schedules,
+// whether they are reminders or roundups.
 let queue: Promise<void> = Promise.resolve();
+
+function enqueue(task: () => Promise<void>): Promise<void> {
+  const run = queue.then(task);
+  queue = run.catch(() => undefined);
+  return run;
+}
 
 /**
  * Replaces every scheduled reminder with `reminders`. Other kinds of notification are left alone.
+ * Also finds reminders scheduled before they had names (they carry a `subscriptionId` too).
  *
  * @param reminders - From `reminderSchedule`; all in the future.
  */
 export function scheduleReminders(reminders: readonly ScheduledReminder[]): Promise<void> {
-  const run = queue.then(async () => {
+  return enqueue(async () => {
     await setUpOnce();
-    await cancelReminders();
-    // Each reminder is scheduled on its own, so one failure doesn't stop the rest.
-    const failures: unknown[] = [];
-    for (const reminder of reminders) {
-      try {
-        await Notifications.scheduleNotificationAsync({
-          identifier: reminderIdentifier(reminder),
-          content: {
-            title: reminder.title,
-            body: reminder.body,
-            data: { subscriptionId: reminder.subscriptionId },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: reminder.at,
-            ...(channelId === undefined ? {} : { channelId }),
-          },
-        });
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-    if (failures.length > 0) {
-      const first = failures[0] instanceof Error ? failures[0].message : String(failures[0]);
-      throw new Error(`${failures.length} of ${reminders.length} reminders couldn't be scheduled: ${first}`);
-    }
+    await cancelWhere((request) => isReminderData(request.content.data));
+    await scheduleEach(
+      reminders.map((reminder) => ({
+        identifier: reminderIdentifier(reminder),
+        title: reminder.title,
+        body: reminder.body,
+        data: { subscriptionId: reminder.subscriptionId },
+        at: reminder.at,
+      })),
+      'reminders',
+    );
   });
-  queue = run.catch(() => undefined);
-  return run;
+}
+
+/**
+ * Replaces every scheduled monthly roundup with `roundups`; an empty list just cancels them (the
+ * switch is off). Reminders are left alone.
+ *
+ * @param roundups - From `roundupSchedule`; all in the future.
+ */
+export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise<void> {
+  return enqueue(async () => {
+    await setUpOnce();
+    await cancelWhere((request) => isRoundupIdentifier(request.identifier));
+    await scheduleEach(
+      roundups.map((roundup) => ({
+        identifier: roundup.identifier,
+        title: roundup.title,
+        body: roundup.body,
+        data: { kind: 'roundup' },
+        at: roundup.at,
+      })),
+      'roundups',
+    );
+  });
 }
