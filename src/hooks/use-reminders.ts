@@ -21,7 +21,8 @@ function errorText(error: unknown): string {
 
 /**
  * Keeps the phone's scheduled reminders and monthly roundups in step with the saved data and
- * settings, once the user has allowed notifications.
+ * settings, once the user has allowed notifications. Reminders and roundups are planned separately,
+ * so changing one never touches the other.
  *
  * @param data - The saved data, or null while it isn't available.
  * @param settings - When reminders come and whether roundups are on, or null while the settings aren't available.
@@ -33,8 +34,14 @@ export function useReminders(data: SavedData | null, settings: Settings | null) 
   const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
   const [next, setNext] = useState<ScheduledReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [roundupError, setRoundupError] = useState<string | null>(null);
   // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
   const [checkedAt, setCheckedAt] = useState(() => new Date());
+
+  // Plain values, so each planning step re-runs only when something it uses changes.
+  const daysBefore = settings?.reminderDaysBefore ?? null;
+  const hour = settings?.reminderHour ?? null;
+  const roundupOn = settings?.monthlyRoundup ?? null;
 
   // Checked whenever Home comes into view, and whenever the app comes back to the foreground
   // (e.g. from the phone's Settings), so turning notifications on there shows up straight away.
@@ -71,27 +78,21 @@ export function useReminders(data: SavedData | null, settings: Settings | null) 
     }, []),
   );
 
+  // Reminders: re-planned when the data, the reminder timing or the day changes, or on each check.
   useEffect(() => {
-    if (status !== 'on' || data === null || settings === null) {
+    if (status !== 'on' || data === null || daysBefore === null || hour === null) {
       return;
     }
     let active = true;
     let schedule: ScheduledReminder[];
-    let roundups: ScheduledRoundup[];
     try {
       // Always the real clock: checkedAt only says when to re-plan, and may be older than this run.
-      const now = new Date();
-      schedule = reminderSchedule(data, today, now, {
-        daysBefore: settings.reminderDaysBefore,
-        hour: settings.reminderHour,
-      });
-      // Switched off: an empty list, which cancels any roundups already scheduled.
-      roundups = settings.monthlyRoundup ? roundupSchedule(data, today, now, settings.reminderHour) : [];
+      schedule = reminderSchedule(data, today, new Date(), { daysBefore, hour });
     } catch (reason) {
       setError(`Couldn't plan reminders (${errorText(reason)}).`);
       return;
     }
-    Promise.all([scheduleReminders(schedule), scheduleRoundups(roundups)]).then(
+    scheduleReminders(schedule).then(
       () => {
         if (active) {
           setNext(schedule[0] ?? null);
@@ -107,7 +108,39 @@ export function useReminders(data: SavedData | null, settings: Settings | null) 
     return () => {
       active = false;
     };
-  }, [status, data, settings, today, checkedAt]);
+  }, [status, data, daysBefore, hour, today, checkedAt]);
+
+  // Roundups: re-planned when the data, the switch, the hour or the day changes, or on each check.
+  // Never touches reminders, and a failure here never hides a reminder that was scheduled.
+  useEffect(() => {
+    if (status !== 'on' || data === null || roundupOn === null || hour === null) {
+      return;
+    }
+    let active = true;
+    let roundups: ScheduledRoundup[];
+    try {
+      // Switched off: an empty list, which cancels any roundups already scheduled.
+      roundups = roundupOn ? roundupSchedule(data, today, new Date(), hour) : [];
+    } catch (reason) {
+      setRoundupError(`Couldn't plan the monthly roundup (${errorText(reason)}).`);
+      return;
+    }
+    scheduleRoundups(roundups).then(
+      () => {
+        if (active) {
+          setRoundupError(null);
+        }
+      },
+      (reason: unknown) => {
+        if (active) {
+          setRoundupError(`Couldn't schedule the monthly roundup (${errorText(reason)}).`);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [status, data, roundupOn, hour, today, checkedAt]);
 
   const turnOn = useCallback(async () => {
     try {
@@ -118,5 +151,5 @@ export function useReminders(data: SavedData | null, settings: Settings | null) 
     }
   }, []);
 
-  return { status, next, today, error, turnOn };
+  return { status, next, today, error: error ?? roundupError, turnOn };
 }
