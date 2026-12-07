@@ -1,4 +1,5 @@
-import { monthRoundup, roundupIdentifier, ROUNDUPS_AHEAD, roundupSchedule } from '../src/lib/roundup';
+import { reminderIdentifier } from '../src/lib/notification-kinds';
+import { isRoundupIdentifier, monthRoundup, roundupIdentifier, ROUNDUPS_AHEAD, roundupSchedule } from '../src/lib/roundup';
 import { emptySavedData, type SavedData, type Subscription } from '../src/lib/subscriptions';
 
 const sub = (overrides: Partial<Subscription>): Subscription => ({
@@ -129,6 +130,20 @@ describe('monthRoundup', () => {
 describe('roundupIdentifier', () => {
   it('names a roundup by its month', () => {
     expect(roundupIdentifier({ year: 2027, month: 1 })).toBe('roundup:2027-01');
+  });
+});
+
+describe('isRoundupIdentifier', () => {
+  it('recognises a roundup by its name', () => {
+    expect(isRoundupIdentifier(roundupIdentifier({ year: 2026, month: 12 }))).toBe(true);
+  });
+
+  it.each([
+    ['a reminder', reminderIdentifier({ subscriptionId: 'sub-1', chargeDate: '2026-12-15' })],
+    ['an unnamed notification', '0f8fad5b-d9cb-469f-a165-70867728950e'],
+    ['an empty name', ''],
+  ])('is false for %s', (_name, identifier) => {
+    expect(isRoundupIdentifier(identifier)).toBe(false);
   });
 });
 

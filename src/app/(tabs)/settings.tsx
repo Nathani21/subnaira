@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChoiceRow } from '@/components/choice-row';
@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
+import { useTheme } from '@/hooks/use-theme';
 import {
   daysBeforeLabel,
   defaultSettings,
@@ -21,6 +22,7 @@ const DAY_CHOICES = REMINDER_DAY_OPTIONS.map((days) => ({ value: days, label: da
 const HOUR_CHOICES = REMINDER_HOUR_OPTIONS.map((hour) => ({ value: hour, label: hourLabel(hour) }));
 
 export default function SettingsScreen() {
+  const theme = useTheme();
   const { state, save } = useSettings();
   // The user's latest choice, kept here so it survives a failed save and so a second tap builds
   // on the first even if the first save hasn't finished.
@@ -33,6 +35,7 @@ export default function SettingsScreen() {
     setChosen(next);
     void save(next);
   };
+  const ready = state.status !== 'loading' || chosen !== null;
 
   return (
     <ThemedView style={styles.container}>
@@ -48,7 +51,7 @@ export default function SettingsScreen() {
             </ThemedView>
           )}
 
-          {(state.status !== 'loading' || chosen !== null) && (
+          {ready && (
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="smallBold">Renewal reminders</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
@@ -72,6 +75,26 @@ export default function SettingsScreen() {
                   options={HOUR_CHOICES}
                   value={settings.reminderHour}
                   onChange={(reminderHour) => change({ reminderHour })}
+                />
+              </View>
+            </ThemedView>
+          )}
+
+          {ready && (
+            <ThemedView type="backgroundElement" style={styles.card}>
+              <View style={styles.switchRow}>
+                <View style={styles.switchText}>
+                  <ThemedText type="smallBold">Monthly roundup</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    On the last day of each month at {hourLabel(settings.reminderHour)}: what you paid, plus one
+                    cheeky line.
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={settings.monthlyRoundup}
+                  onValueChange={(monthlyRoundup) => change({ monthlyRoundup })}
+                  trackColor={{ true: theme.accent }}
+                  accessibilityLabel="Monthly roundup"
                 />
               </View>
             </ThemedView>
@@ -114,5 +137,15 @@ const styles = StyleSheet.create({
   group: {
     gap: Spacing.two,
     marginTop: Spacing.two,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  switchText: {
+    flexShrink: 1,
+    gap: Spacing.half,
   },
 });

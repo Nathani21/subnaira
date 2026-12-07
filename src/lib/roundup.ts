@@ -166,9 +166,22 @@ export function monthRoundup(data: SavedData, month: CalendarMonth): RoundupText
   return { title, body: `${payments.length} payments in total. Your wallet felt every one 😮‍💨` };
 }
 
+/** Every roundup's notification name starts with this. */
+const ROUNDUP_PREFIX = 'roundup:';
+
 /** The name a month's roundup is scheduled under: "roundup:2026-11". */
 export function roundupIdentifier({ year, month }: CalendarMonth): string {
-  return `roundup:${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+  return `${ROUNDUP_PREFIX}${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+}
+
+/**
+ * Whether a scheduled notification is a monthly roundup, judged by its name.
+ *
+ * @param identifier - The notification's identifier.
+ * @returns True for a name made by `roundupIdentifier`.
+ */
+export function isRoundupIdentifier(identifier: string): boolean {
+  return identifier.startsWith(ROUNDUP_PREFIX);
 }
 
 /** The last day of a month, "YYYY-MM-DD". */
