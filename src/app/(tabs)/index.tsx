@@ -1,5 +1,5 @@
-import { Link, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,15 +18,24 @@ import { displayAmount, displayNaira } from '@/lib/display';
 import { setExchangeRate } from '@/lib/forms';
 import { chargeLabel, cycleLabel } from '@/lib/labels';
 import type { SavedData } from '@/lib/subscriptions';
-import { freeTrialLabel } from '@/lib/trials';
 import { type Summary, summarize } from '@/lib/summary';
+import { freeTrialLabel } from '@/lib/trials';
 
 export default function HomeScreen() {
-  const { state, save } = useSavedData();
+  const { state, save, saveError } = useSavedData();
   const router = useRouter();
   const settings = useSettings();
   const currentSettings = settings.state.status === 'ready' ? settings.state.settings : null;
-  const reminders = useReminders(state.status === 'ready' ? state.data : null, currentSettings);
+  // Planned app-wide (see RemindersProvider); Home only shows the result.
+  const reminders = useReminders();
+  const { recheck } = reminders;
+
+  // Coming back to Home re-checks, so "Next reminder" never shows one whose time has passed.
+  useFocusEffect(
+    useCallback(() => {
+      recheck();
+    }, [recheck]),
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -43,6 +52,7 @@ export default function HomeScreen() {
           </View>
           {state.status === 'loading' && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
           {state.status === 'error' && <Problem message={state.message} />}
+          {saveError !== null && <Problem message={saveError} />}
           {state.status === 'ready' && (
             <Overview
               data={state.data}

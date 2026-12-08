@@ -6,9 +6,13 @@ import { useColorScheme } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { Colors } from '@/constants/theme';
+import { RemindersProvider } from '@/hooks/use-reminders';
+import { SavedDataProvider } from '@/hooks/use-saved-data';
+import { SettingsProvider } from '@/hooks/use-settings';
 
 /**
- * Root layout: keyboard handling, theme, status bar, and a Stack holding the tabs and modal screens.
+ * Root layout: the shared saved data, settings and notification planning; keyboard handling, theme,
+ * status bar, and a Stack holding the tabs and modal screens.
  * The native splash screen (green ₦, set in app.json) hides by itself once the app is ready.
  */
 export default function RootLayout() {
@@ -24,14 +28,21 @@ export default function RootLayout() {
   }, [background]);
 
   return (
-    <KeyboardProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="subscription" options={{ presentation: 'modal', title: 'Add subscription' }} />
-        </Stack>
-      </ThemeProvider>
-    </KeyboardProvider>
+    <SavedDataProvider>
+      <SettingsProvider>
+        {/* Inside both: plans notifications from the shared data and settings, whichever screen is open. */}
+        <RemindersProvider>
+          <KeyboardProvider>
+            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+              <StatusBar style="auto" />
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="subscription" options={{ presentation: 'modal', title: 'Add subscription' }} />
+              </Stack>
+            </ThemeProvider>
+          </KeyboardProvider>
+        </RemindersProvider>
+      </SettingsProvider>
+    </SavedDataProvider>
   );
 }
