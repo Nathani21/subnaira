@@ -11,8 +11,13 @@ export type SavedDataState =
 
 interface SavedDataValue {
   state: SavedDataState;
-  /** Replaces the saved data; every screen sees the change straight away. */
-  save: (data: SavedData) => Promise<void>;
+  /**
+   * Replaces the saved data; every screen sees the change straight away. Resolves to null when it was
+   * written, or to a message when it failed (the data then stays as it was).
+   */
+  save: (data: SavedData) => Promise<string | null>;
+  /** The last save's problem, or null. Cleared by the next save that works. */
+  saveError: string | null;
 }
 
 const SavedDataContext = createContext<SavedDataValue | null>(null);
@@ -27,7 +32,8 @@ function errorText(error: unknown): string {
  */
 export function SavedDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SavedDataState>({ status: 'loading' });
-  // Set by the first save, so a slow first load can never overwrite newer data with older.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Set by the first save that works, so a slow first load can never overwrite newer data with older.
   const changed = useRef(false);
 
   useEffect(() => {
@@ -52,24 +58,29 @@ export function SavedDataProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const save = useCallback(async (data: SavedData) => {
-    changed.current = true;
+  const save = useCallback(async (data: SavedData): Promise<string | null> => {
     try {
       await saveData(data);
-      setState({ status: 'ready', data });
     } catch (error) {
-      setState({ status: 'error', message: `Couldn't save your changes (${errorText(error)}).` });
+      // The data stays as it was, so every screen (and the rate card needed to retry) keeps working.
+      const message = `Couldn't save your changes (${errorText(error)}).`;
+      setSaveError(message);
+      return message;
     }
+    changed.current = true;
+    setState({ status: 'ready', data });
+    setSaveError(null);
+    return null;
   }, []);
 
-  const value = useMemo(() => ({ state, save }), [state, save]);
+  const value = useMemo(() => ({ state, save, saveError }), [state, save, saveError]);
   return <SavedDataContext.Provider value={value}>{children}</SavedDataContext.Provider>;
 }
 
 /**
  * The app's saved data, shared by every screen.
  *
- * @returns The current state, and `save` to replace the saved data.
+ * @returns The current state, `save` to replace the saved data, and the last save's problem.
  * @throws Error if used outside `SavedDataProvider`.
  */
 export function useSavedData(): SavedDataValue {

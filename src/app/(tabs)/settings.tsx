@@ -9,13 +9,13 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  daysBeforeLabel,
-  defaultSettings,
-  hourLabel,
-  REMINDER_DAY_OPTIONS,
-  REMINDER_HOUR_OPTIONS,
-  reminderTimingText,
-  type Settings,
+    daysBeforeLabel,
+    defaultSettings,
+    hourLabel,
+    REMINDER_DAY_OPTIONS,
+    REMINDER_HOUR_OPTIONS,
+    reminderTimingText,
+    type Settings,
 } from '@/lib/settings';
 
 const DAY_CHOICES = REMINDER_DAY_OPTIONS.map((days) => ({ value: days, label: daysBeforeLabel(days) }));
@@ -23,7 +23,7 @@ const HOUR_CHOICES = REMINDER_HOUR_OPTIONS.map((hour) => ({ value: hour, label: 
 
 export default function SettingsScreen() {
   const theme = useTheme();
-  const { state, save } = useSettings();
+  const { state, save, saveError } = useSettings();
   // The user's latest choice, kept here so it survives a failed save and so a second tap builds
   // on the first even if the first save hasn't finished.
   const [chosen, setChosen] = useState<Settings | null>(null);
@@ -47,6 +47,14 @@ export default function SettingsScreen() {
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="small" themeColor="error">
                 {state.message} Choosing an option below saves fresh settings.
+              </ThemedText>
+            </ThemedView>
+          )}
+
+          {saveError !== null && (
+            <ThemedView type="backgroundElement" style={styles.card}>
+              <ThemedText type="small" themeColor="error" accessibilityRole="alert">
+                {saveError} Reminders keep using your last saved settings. Choose again to retry.
               </ThemedText>
             </ThemedView>
           )}

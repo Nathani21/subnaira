@@ -22,7 +22,7 @@ import { type Summary, summarize } from '@/lib/summary';
 import { freeTrialLabel } from '@/lib/trials';
 
 export default function HomeScreen() {
-  const { state, save } = useSavedData();
+  const { state, save, saveError } = useSavedData();
   const router = useRouter();
   const settings = useSettings();
   const currentSettings = settings.state.status === 'ready' ? settings.state.settings : null;
@@ -52,6 +52,7 @@ export default function HomeScreen() {
           </View>
           {state.status === 'loading' && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
           {state.status === 'error' && <Problem message={state.message} />}
+          {saveError !== null && <Problem message={saveError} />}
           {state.status === 'ready' && (
             <Overview
               data={state.data}
