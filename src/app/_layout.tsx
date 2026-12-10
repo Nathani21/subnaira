@@ -32,7 +32,10 @@ export default function RootLayout() {
       <SettingsProvider>
         {/* Inside both: plans notifications from the shared data and settings, whichever screen is open. */}
         <RemindersProvider>
-          <KeyboardProvider>
+          {/* The app is always edge-to-edge on Android, and the screens and tab bar handle the system bars
+              themselves. Saying so here stops the keyboard library sometimes adding its own status-bar and
+              navigation-bar padding on top (title pushed down, tab bar pushed up by the same height). */}
+          <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
             <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
               <StatusBar style="auto" />
               <Stack>
