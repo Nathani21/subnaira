@@ -99,7 +99,8 @@ function BubbleShape({
   onPress: () => void;
 }) {
   const { bubble, label, row } = item;
-  const titleY = label.amount === null ? bubble.y + 4 : bubble.y - 2;
+  // Alone, the title is centred: its baseline sits about a third of the font size below the middle.
+  const titleY = label.amount === null ? bubble.y + Math.round(label.titleSize * 0.35) : bubble.y - 2;
   return (
     <G onPress={onPress}>
       <Circle
@@ -112,7 +113,7 @@ function BubbleShape({
         strokeWidth={selected ? 3 : 0}
       />
       {label.title !== null && (
-        <SvgText x={bubble.x} y={titleY} fill="#ffffff" fontSize={12} fontWeight="600" textAnchor="middle">
+        <SvgText x={bubble.x} y={titleY} fill="#ffffff" fontSize={label.titleSize} fontWeight="600" textAnchor="middle">
           {label.title}
         </SvgText>
       )}
