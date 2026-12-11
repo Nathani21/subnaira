@@ -14,7 +14,7 @@ describe('prepareBubbleChart', () => {
       ['demo-data', 'Mobile data', '₦15.17K'],
       ['demo-netflix', 'Netflix', '₦23.24K'],
       ['demo-chatgpt', 'ChatGPT Plus', '₦30K'],
-      ['demo-icloud', null, null], // smallest bubble: too small for text, still tappable
+      ['demo-icloud', 'iC', null], // smallest bubble: too small for the name, so its monogram
       ['demo-gym', 'Gym', '₦12.5K'],
     ]);
   });
