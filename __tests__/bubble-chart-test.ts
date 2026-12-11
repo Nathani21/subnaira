@@ -10,12 +10,11 @@ describe('prepareBubbleChart', () => {
     expect(
       chart.bubbles.map(({ row, label }) => [row.subscription.id, label.title, label.amount]),
     ).toEqual([
-      ['demo-dstv', 'DStv', '₦19K'],
+      ['demo-dstv', 'DStv Select', '₦11K'],
       ['demo-data', 'Mobile data', '₦15.17K'],
-      ['demo-netflix', 'Netflix', '₦23.24K'],
+      ['demo-netflix', 'Netflix', '₦6.5K'],
+      ['demo-spotify', 'S', null], // smallest bubble: too small for the name, so its monogram
       ['demo-chatgpt', 'ChatGPT Plus', '₦30K'],
-      ['demo-icloud', 'iC', null], // smallest bubble: too small for the name, so its monogram
-      ['demo-gym', 'Gym', '₦12.5K'],
     ]);
   });
 
@@ -27,7 +26,7 @@ describe('prepareBubbleChart', () => {
 
   it('leaves out dollar subscriptions until a rate is entered, and counts them', () => {
     const chart = prepareBubbleChart({ ...demoData(), rateKoboPerDollar: null }, TODAY, 360, 440);
-    expect(chart.excludedCount).toBe(3);
+    expect(chart.excludedCount).toBe(1);
     expect(chart.bubbles.every(({ row }) => row.subscription.currency === 'NGN')).toBe(true);
   });
 
