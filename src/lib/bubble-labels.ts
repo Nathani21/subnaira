@@ -27,8 +27,40 @@ export interface BubbleLabel {
   amount: string | null;
 }
 
-function isLetterOrDigit(char: string): boolean {
-  return char.toLowerCase() !== char.toUpperCase() || (char >= '0' && char <= '9');
+/**
+ * Code point ranges that are never part of a name's letters: punctuation, symbols, emoji and the
+ * joiners/marks that go with them. (Ranges, not a `\p{L}` regex: the Hermes engine on phones
+ * doesn't support Unicode property escapes, and an unsupported regex crashes the app.)
+ */
+const SYMBOL_RANGES: readonly (readonly [number, number])[] = [
+  [0x00a0, 0x00bf], // Latin-1 punctuation and signs: £ ¥ © ® ° …
+  [0x00d7, 0x00d7], // ×
+  [0x00f7, 0x00f7], // ÷
+  [0x0300, 0x036f], // combining accents on their own
+  [0x2000, 0x2bff], // general punctuation, currency (₦ $ €), arrows, maths, dingbats, misc symbols ⭐
+  [0x3000, 0x303f], // CJK punctuation
+  [0xe000, 0xf8ff], // private use
+  [0xfe00, 0xfe0f], // emoji variation selectors
+  [0x1f000, 0x1faff], // emoji and pictographs
+];
+
+/**
+ * Whether a character counts as part of a name: a digit, a letter with upper/lower case, or a
+ * letter from a script without case (Chinese, Arabic, Hindi…). Symbols and emoji don't.
+ */
+function isNameChar(char: string): boolean {
+  if (char >= '0' && char <= '9') {
+    return true;
+  }
+  if (char.toLowerCase() !== char.toUpperCase()) {
+    return true;
+  }
+  const code = char.codePointAt(0) ?? 0;
+  // ASCII that isn't a letter or digit is punctuation, a symbol or a control character.
+  if (code < 0x80) {
+    return false;
+  }
+  return !SYMBOL_RANGES.some(([from, to]) => code >= from && code <= to);
 }
 
 function isCapital(char: string): boolean {
@@ -39,7 +71,8 @@ function isCapital(char: string): boolean {
  * A short 1–2 character stand-in for a name, for bubbles too small for the whole name.
  * A capital inside the first word is kept with its first letter ("iCloud+" → "iC", "DStv" → "DS",
  * "ChatGPT Plus" → "CG"); otherwise the first letters of the first two words ("Mobile data" → "MD");
- * otherwise the first letter ("Netflix" → "N"). Symbols and emoji are skipped.
+ * otherwise the first letter ("Netflix" → "N"). Letters from scripts without capitals count too
+ * ("中文 Music" → "中M"); symbols and emoji are skipped.
  *
  * @param name - The subscription name.
  * @returns The monogram; the name's first character if it has no letters or digits, or "?" if empty.
@@ -48,7 +81,7 @@ export function monogram(name: string): string {
   const trimmed = name.trim();
   const words = trimmed
     .split(/\s+/)
-    .map((word) => Array.from(word).filter(isLetterOrDigit))
+    .map((word) => Array.from(word).filter(isNameChar))
     .filter((word) => word.length > 0);
   if (words.length === 0) {
     return Array.from(trimmed)[0] ?? '?';

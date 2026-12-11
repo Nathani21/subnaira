@@ -1,12 +1,12 @@
 import {
-  BIG_MONOGRAM_SIZE,
-  bubbleLabel,
-  MIN_AMOUNT_RADIUS,
-  MIN_LABEL_RADIUS,
-  MIN_MONOGRAM_RADIUS,
-  monogram,
-  NAME_SIZE,
-  SMALL_MONOGRAM_SIZE,
+    BIG_MONOGRAM_SIZE,
+    bubbleLabel,
+    MIN_AMOUNT_RADIUS,
+    MIN_LABEL_RADIUS,
+    MIN_MONOGRAM_RADIUS,
+    monogram,
+    NAME_SIZE,
+    SMALL_MONOGRAM_SIZE,
 } from '../src/lib/bubble-labels';
 
 describe('monogram', () => {
@@ -30,6 +30,17 @@ describe('monogram', () => {
   it('skips symbols and emoji', () => {
     expect(monogram('🎵 Music')).toBe('M');
     expect(monogram('+Gym')).toBe('G');
+    expect(monogram('₦ Savings')).toBe('S');
+    expect(monogram('© Box ⭐')).toBe('B');
+  });
+
+  it.each([
+    ['中文 Music', '中M'],
+    ['日本', '日'],
+    ['نتفليكس', 'ن'],
+    ['Music 中文', 'M中'],
+  ])('keeps letters from scripts without capitals: %p → %p', (name, expected) => {
+    expect(monogram(name)).toBe(expected);
   });
 
   it('falls back to the first character when there are no letters or digits', () => {
