@@ -5,7 +5,7 @@
 ![Tests](https://github.com/Nathani21/subnaira/actions/workflows/tests.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
-**Every subscription you pay, in Naira.** A mobile app for people in Nigeria who pay for ChatGPT, iCloud or other services in dollars alongside Netflix, DStv, data plans and the gym in Naira. It converts dollar charges at your exchange rate, shows what everything really costs per month, puts every charge on a calendar, and reminds you before each renewal, especially before a free trial turns into a bill.
+**Every subscription you pay, in Naira.** A mobile app for people in Nigeria who pay for ChatGPT, iCloud or other services in dollars alongside Netflix, DStv, data plans and the gym in Naira. It converts dollar charges at your exchange rate, shows what everything really costs per month, puts every charge on a calendar, and sends a reminder before upcoming renewals, especially before a free trial turns into a bill.
 
 Built with Expo (React Native + TypeScript) for Android and iPhone from one codebase. Everything stays on the phone: no account, no server.
 
@@ -26,8 +26,8 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 - **Free trials.** Mark a subscription as a free trial and it shows *"Free trial · ends Tue 15 Dec"*. The reminder before it ends says *"Your Netflix free trial ends tomorrow. Cancel now if you don't want to pay ₦6,500."*
 - **Calendar.** A month view with a green dot on every payment day and a red dot where a free trial ends. Tap a day to see what's due
 - **Bubbles view.** Each subscription is a bubble sized by what it costs you per month (green for Naira, blue for dollars), so the expensive ones stand out. Names that don't fit become a short monogram ("MD" for Mobile data), and quick facts show how much of your spending is in dollars and what it adds up to in a year
-- **Renewal reminders.** A notification before each charge, e.g. *"ChatGPT Plus renews tomorrow: $20 (about ₦30,000)"*. Choose how many days before and what time in Settings
-- **Monthly roundup.** On the last day of each month: what you paid, plus one true (and slightly cheeky) line, e.g. *"November: ₦42,235 on subscriptions 💸 · 55% of it was in dollars. The exchange rate sends its regards 📉"*. Can be switched off
+- **Renewal reminders.** A notification before upcoming charges, e.g. *"ChatGPT Plus renews tomorrow: $20 (about ₦30,000)"*. Choose how many days before and what time in Settings. Reminders are planned ahead (the next five renewals of each subscription, up to 60 in all) and topped up whenever you open the app, so open it now and then to keep them coming
+- **Monthly roundup.** On the last day of each month: what your subscriptions came to that month, plus one true (and slightly cheeky) line, e.g. *"November: ₦42,235 on subscriptions 💸 · 55% of it was in dollars. The exchange rate sends its regards 📉"*. It's an estimate worked out from the subscriptions you have saved, not a record of payments from your bank. Can be switched off
 - **Add, edit and delete** subscriptions, with friendly validation that never throws away what you typed
 - **Demo data** with five common Nigerian subscriptions, to try the app in one tap
 
@@ -62,7 +62,7 @@ Keeping the logic in `src/lib` means the money, date, calendar and notification 
 
 - **Money is always whole kobo or cents, never decimals.** ₦1,550.50 is stored as `155050`. Typed amounts are parsed digit by digit, so `0.1 + 0.2` problems can't happen. All rounding goes through one helper, each converted charge is rounded before totals are added up, and values are kept within JavaScript's safe-integer range
 - **Dates are plain `YYYY-MM-DD` strings,** with "today" passed in, so date logic is testable and has no time-zone bugs. Monthly charges keep their day: 31 Jan → 28 Feb → 31 Mar. The calendar, Home, reminders and the roundup all use the same charge-date function, so they never disagree
-- **Saved data is never trusted.** It's checked field by field when loaded; bad data is reported, never silently replaced, so a bug can't wipe someone's subscriptions. A failed save keeps what's on screen and says so
+- **Saved data is never trusted.** It's checked field by field when loaded; bad data is reported, never silently replaced, so a bug can't wipe someone's subscriptions. A failed save leaves your saved data unchanged and says so
 - **Notifications are planned, then scheduled.** Pure functions plan the next charges per subscription (up to 60 in total, under iOS's limit) and the next three monthly roundups; the app re-plans whenever it opens, comes back to the foreground, or the data or settings change. Reminders and roundups are named, so re-planning one never cancels the other
 - **Formatting is hand-written** instead of `Intl`, so ₦ amounts look the same on every phone and in tests. Text handling avoids regex features the phone's JavaScript engine (Hermes) doesn't support
 - **No third-party logos.** Bubbles use monograms worked out from the name instead: no trademark issues, works offline, and nothing about your subscriptions leaves the phone
