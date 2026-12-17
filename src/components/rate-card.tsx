@@ -75,6 +75,8 @@ export function RateCard({
               placeholderTextColor={theme.textSecondary}
               accessibilityLabel="Naira per dollar"
               autoFocus
+              // Locked while saving, so nothing typed now can be lost when the editor closes.
+              editable={!saving}
               style={[
                 styles.input,
                 { color: theme.text, borderColor: error === null ? theme.backgroundSelected : theme.error },
