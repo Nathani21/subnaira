@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/app-button';
+import { MonogramBadge } from '@/components/monogram-badge';
 import { RateCard } from '@/components/rate-card';
 import { ReminderCard } from '@/components/reminder-card';
 import { ThemedText } from '@/components/themed-text';
@@ -144,6 +145,7 @@ function Overview({
               accessibilityLabel={`Edit ${subscription.name}`}
               style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
               <ThemedView type="backgroundElement" style={styles.row}>
+                <MonogramBadge name={subscription.name} currency={subscription.currency} />
                 <View style={styles.rowSide}>
                   <ThemedText>{subscription.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
