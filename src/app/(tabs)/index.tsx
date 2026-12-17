@@ -83,7 +83,7 @@ function Overview({
 }: {
   data: SavedData;
   onTryDemo: () => void;
-  onSaveRate: (rateKoboPerDollar: number) => void;
+  onSaveRate: (rateKoboPerDollar: number) => Promise<string | null>;
 }) {
   const today = useToday();
   const result = useMemo((): { summary: Summary } | { error: string } => {
