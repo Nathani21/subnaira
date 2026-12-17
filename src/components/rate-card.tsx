@@ -16,12 +16,14 @@ export function RateCard({
   onSave,
 }: {
   rateKoboPerDollar: number | null;
-  onSave: (rateKoboPerDollar: number) => void;
+  /** Saves the rate. Resolves to null when it worked, or a message when it failed. */
+  onSave: (rateKoboPerDollar: number) => Promise<string | null>;
 }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const startEditing = () => {
     // Plain digits ("1500"), so the number is easy to edit.
@@ -30,14 +32,27 @@ export function RateCard({
     setEditing(true);
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (saving) {
+      return;
+    }
     const parsed = parseRate(text);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
     }
-    onSave(parsed.value);
-    setEditing(false);
+    setSaving(true);
+    try {
+      const problem = await onSave(parsed.value);
+      if (problem === null) {
+        setEditing(false);
+      } else {
+        // The typed rate stays in the box, so tapping Save again retries.
+        setError(problem);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -68,13 +83,13 @@ export function RateCard({
             <ThemedText themeColor="textSecondary">per $1</ThemedText>
           </View>
           {error !== null && (
-            <ThemedText type="small" themeColor="error">
+            <ThemedText type="small" themeColor="error" accessibilityRole="alert">
               {error}
             </ThemedText>
           )}
           <View style={styles.row}>
-            <AppButton label="Save" onPress={submit} variant="primary" />
-            <AppButton label="Cancel" onPress={() => setEditing(false)} />
+            <AppButton label={saving ? 'Saving…' : 'Save'} onPress={submit} disabled={saving} variant="primary" />
+            <AppButton label="Cancel" onPress={() => setEditing(false)} disabled={saving} />
           </View>
         </>
       ) : (
