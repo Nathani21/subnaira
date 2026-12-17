@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/app-button';
+import { MonogramBadge } from '@/components/monogram-badge';
 import { MonthCalendar } from '@/components/month-calendar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -101,6 +102,7 @@ function DayList({ day, today, entries }: { day: IsoDate; today: IsoDate; entrie
             accessibilityLabel={`Edit ${subscription.name}`}
             style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
             <View style={styles.entry}>
+              <MonogramBadge name={subscription.name} currency={subscription.currency} size={32} />
               <View style={styles.entrySide}>
                 <ThemedText>{subscription.name}</ThemedText>
                 {kind === 'trialEnd' && (
