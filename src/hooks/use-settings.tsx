@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadSettings, saveSettings } from '@/data/settings-storage';
-import type { Settings } from '@/lib/settings';
+import { defaultSettings, type Settings } from '@/lib/settings';
 
 /** What a screen should show for the settings. */
 export type SettingsState =
@@ -12,10 +12,12 @@ export type SettingsState =
 interface SettingsValue {
   state: SettingsState;
   /**
-   * Saves the settings; every screen sees them straight away. Resolves to `true` when they were
-   * written, `false` when it failed (`saveError` then holds the message). Saves run in the order made.
+   * Saves a change to some settings, e.g. `{ reminderHour: 9 }`; every screen sees it straight away.
+   * The change is added to the newest saved settings when its turn comes, so two screens can never
+   * undo each other's changes. Resolves to `true` when written, `false` when it failed (`saveError`
+   * then holds the message). Changes are saved in the order made.
    */
-  save: (settings: Settings) => Promise<boolean>;
+  update: (change: Partial<Settings>) => Promise<boolean>;
   /** The last save's problem, or null. The last saved settings stay in use meanwhile. */
   saveError: string | null;
 }
@@ -37,12 +39,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Set by the first save that works, so a slow first load can never overwrite newer settings with older.
   const changed = useRef(false);
+  // The newest settings on the phone: loaded, then replaced by each save that works. Null until loaded
+  // (or if they couldn't be read): a change is then added to the defaults, saving fresh settings.
+  const latest = useRef<Settings | null>(null);
 
   useEffect(() => {
     let active = true;
     loadSettings().then(
       (settings) => {
         if (active && !changed.current) {
+          latest.current = settings;
           setState({ status: 'ready', settings });
         }
       },
@@ -57,8 +63,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const save = useCallback((settings: Settings): Promise<boolean> => {
+  const update = useCallback((change: Partial<Settings>): Promise<boolean> => {
     const run = queue.current.then(async () => {
+      // Built here, not when the change was made, so it includes every change saved before it.
+      const settings: Settings = { ...(latest.current ?? defaultSettings()), ...change };
       try {
         await saveSettings(settings);
       } catch (error) {
@@ -67,6 +75,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         return false;
       }
       changed.current = true;
+      latest.current = settings;
       setState({ status: 'ready', settings });
       setSaveError(null);
       return true;
@@ -75,14 +84,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return run;
   }, []);
 
-  const value = useMemo(() => ({ state, save, saveError }), [state, save, saveError]);
+  const value = useMemo(() => ({ state, update, saveError }), [state, update, saveError]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
 /**
  * The settings, shared by every screen.
  *
- * @returns The current state, `save`, and the last save's problem.
+ * @returns The current state, `update`, and the last save's problem.
  * @throws Error if used outside `SettingsProvider`.
  */
 export function useSettings(): SettingsValue {

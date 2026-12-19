@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,19 +23,29 @@ const HOUR_CHOICES = REMINDER_HOUR_OPTIONS.map((hour) => ({ value: hour, label: 
 
 export default function SettingsScreen() {
   const theme = useTheme();
-  const { state, save, saveError } = useSettings();
-  // The user's latest choice, kept here so it survives a failed save and so a second tap builds
-  // on the first even if the first save hasn't finished.
-  const [chosen, setChosen] = useState<Settings | null>(null);
-  // Before any choice: what was loaded. If saved settings can't be read, the defaults are shown and
-  // choosing an option saves fresh settings, so the problem is fixable from here.
-  const settings = chosen ?? (state.status === 'ready' ? state.settings : defaultSettings());
+  const { state, update, saveError } = useSettings();
+  // Choices tapped here, shown straight away while they save. Only the changed fields are kept and
+  // saved, so a choice made on another screen (the bubble theme) is never overwritten from here.
+  const [pending, setPending] = useState<Partial<Settings>>({});
+  // Counts taps, so only the latest tap's save clears `pending`.
+  const latestTap = useRef(0);
+  // If saved settings can't be read, the defaults are shown and choosing an option saves fresh
+  // settings, so the problem is fixable from here.
+  const saved = state.status === 'ready' ? state.settings : defaultSettings();
+  const settings = { ...saved, ...pending };
   const change = (patch: Partial<Settings>) => {
-    const next = { ...settings, ...patch };
-    setChosen(next);
-    void save(next);
+    const tap = latestTap.current + 1;
+    latestTap.current = tap;
+    setPending((current) => ({ ...current, ...patch }));
+    // Once the latest tap's save is done, show what's saved. After a failed save that is the old
+    // settings, which reminders keep using; saveError says so.
+    void update(patch).then(() => {
+      if (latestTap.current === tap) {
+        setPending({});
+      }
+    });
   };
-  const ready = state.status !== 'loading' || chosen !== null;
+  const ready = state.status !== 'loading';
 
   return (
     <ThemedView style={styles.container}>

@@ -37,7 +37,7 @@ export default function BubblesScreen() {
     setPicked(id);
     // Once the latest tap's save is done, show the saved theme: the new one, or after a failed save
     // the old one (saveError explains why). Saves from earlier taps change nothing on screen.
-    settings.save({ ...settings.state.settings, bubbleTheme: id }).then(() => {
+    void settings.update({ bubbleTheme: id }).then(() => {
       if (latestTap.current === tap) {
         setPicked(null);
       }
