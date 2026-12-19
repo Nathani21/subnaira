@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,8 +16,10 @@ export default function BubblesScreen() {
   const { state } = useSavedData();
   const settings = useSettings();
   const today = useToday();
-  // The theme just tapped, shown straight away while it saves. Cleared once that save is done.
+  // The theme just tapped, shown straight away while it saves. Cleared once the latest tap's save is done.
   const [picked, setPicked] = useState<BubbleThemeId | null>(null);
+  // Counts taps, so only the latest tap's save clears `picked` (an earlier save of the same theme doesn't).
+  const latestTap = useRef(0);
 
   const saved = settings.state.status === 'ready' ? settings.state.settings.bubbleTheme : DEFAULT_BUBBLE_THEME;
   const bubbleTheme = activeTheme(picked ?? saved, today);
@@ -30,10 +32,15 @@ export default function BubblesScreen() {
     if (settings.state.status !== 'ready') {
       return;
     }
+    const tap = latestTap.current + 1;
+    latestTap.current = tap;
     setPicked(id);
-    // A failed save goes back to the saved theme (saveError explains why); a newer tap is left alone.
+    // Once the latest tap's save is done, show the saved theme: the new one, or after a failed save
+    // the old one (saveError explains why). Saves from earlier taps change nothing on screen.
     settings.save({ ...settings.state.settings, bubbleTheme: id }).then(() => {
-      setPicked((current) => (current === id ? null : current));
+      if (latestTap.current === tap) {
+        setPicked(null);
+      }
     });
   };
 
