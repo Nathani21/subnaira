@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
 import type { ScheduledReminder } from '@/lib/reminders';
 import { isRoundupIdentifier, type ScheduledRoundup } from '@/lib/roundup';
+import { isCatchUpIdentifier, type TrialCatchUp } from '@/lib/trial-catch-up';
 
 /** Whether the app may show reminders on this phone. */
 export type ReminderStatus = 'on' | 'off' | 'blocked' | 'unavailable';
@@ -172,6 +173,25 @@ export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise
         at: roundup.at,
       })),
       'roundups',
+    );
+  });
+}
+
+/**
+ * Schedules catch-up reminders for late free trials, and cancels any whose trial is gone. Catch-ups
+ * already waiting for other trials are left alone, as are reminders and roundups.
+ *
+ * @param catchUps - From `trialCatchUps`; all in the future.
+ * @param allowed - From `catchUpIdentifiers`: the names that may stay scheduled.
+ */
+export function scheduleCatchUps(catchUps: readonly TrialCatchUp[], allowed: readonly string[]): Promise<void> {
+  return enqueue(async () => {
+    await setUpOnce();
+    await cancelWhere(({ identifier }) => isCatchUpIdentifier(identifier) && !allowed.includes(identifier));
+    await scheduleEach(
+      // No `subscriptionId` in the data: that would mark it as a normal reminder, cancelled on every re-plan.
+      catchUps.map((catchUp) => ({ ...catchUp, data: { kind: 'trial-catch-up' } })),
+      'trial reminders',
     );
   });
 }

@@ -63,7 +63,7 @@ function priceText(subscription: Subscription, rateKoboPerDollar: number | null)
  * The words of one reminder. The charge that ends a free trial gets its own wording, since that is
  * the last chance to cancel before paying; every later charge is a normal renewal.
  */
-function reminderText(
+export function reminderText(
   subscription: Subscription,
   chargeDate: IsoDate,
   daysBefore: number,
