@@ -14,14 +14,8 @@ import {
 const settings = (overrides: Partial<Settings>): Settings => ({ ...defaultSettings(), ...overrides });
 
 describe('defaultSettings', () => {
-  it('reminds the day before at 9:00, with the monthly roundup on and Classic bubbles', () => {
-    expect(defaultSettings()).toEqual({
-      version: 1,
-      reminderDaysBefore: 1,
-      reminderHour: 9,
-      monthlyRoundup: true,
-      bubbleTheme: 'classic',
-    });
+  it('reminds the day before at 9:00, with the monthly roundup on', () => {
+    expect(defaultSettings()).toEqual({ version: 1, reminderDaysBefore: 1, reminderHour: 9, monthlyRoundup: true });
   });
 });
 
@@ -31,14 +25,11 @@ describe('parseSettings', () => {
   });
 
   it('reads saved settings', () => {
-    expect(
-      parseSettings('{"version":1,"reminderDaysBefore":3,"reminderHour":18,"monthlyRoundup":false,"bubbleTheme":"christmas"}'),
-    ).toEqual({
+    expect(parseSettings('{"version":1,"reminderDaysBefore":3,"reminderHour":18,"monthlyRoundup":false}')).toEqual({
       version: 1,
       reminderDaysBefore: 3,
       reminderHour: 18,
       monthlyRoundup: false,
-      bubbleTheme: 'christmas',
     });
   });
 
@@ -53,12 +44,7 @@ describe('parseSettings', () => {
       reminderDaysBefore: 3,
       reminderHour: 18,
       monthlyRoundup: true,
-      bubbleTheme: 'classic',
     });
-  });
-
-  it('uses Classic for a bubble theme the app no longer has', () => {
-    expect(parseSettings('{"version":1,"bubbleTheme":"easter"}').bubbleTheme).toBe('classic');
   });
 
   it('accepts the edges of each range', () => {
@@ -86,8 +72,6 @@ describe('parseSettings', () => {
     ['the roundup as text', '{"version":1,"monthlyRoundup":"true"}'],
     ['the roundup as a number', '{"version":1,"monthlyRoundup":1}'],
     ['the roundup as null', '{"version":1,"monthlyRoundup":null}'],
-    ['the theme as a number', '{"version":1,"bubbleTheme":3}'],
-    ['the theme as null', '{"version":1,"bubbleTheme":null}'],
   ])('rejects %s', (_name, json) => {
     expect(() => parseSettings(json)).toThrow(RangeError);
   });
@@ -101,7 +85,6 @@ describe('serializeSettings', () => {
   it.each([
     ['with the roundup on', settings({ reminderDaysBefore: 2, reminderHour: 20 })],
     ['with the roundup off', settings({ reminderDaysBefore: 0, reminderHour: 7, monthlyRoundup: false })],
-    ['with a seasonal theme', settings({ bubbleTheme: 'halloween' })],
   ])('round-trips through parseSettings %s', (_name, value) => {
     expect(parseSettings(serializeSettings(value))).toEqual(value);
   });
@@ -111,7 +94,6 @@ describe('serializeSettings', () => {
     ['an Infinity hour', settings({ reminderHour: Number.POSITIVE_INFINITY })],
     ['hour 24', settings({ reminderHour: 24 })],
     ['a roundup that is not true or false', { ...defaultSettings(), monthlyRoundup: 'yes' as unknown as boolean }],
-    ['a theme the app does not have', { ...defaultSettings(), bubbleTheme: 'easter' as unknown as 'classic' }],
   ])('refuses to save %s', (_name, value) => {
     expect(() => serializeSettings(value)).toThrow(RangeError);
   });

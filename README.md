@@ -98,7 +98,7 @@ npm run typecheck   # TypeScript check
 - [x] Monthly roundup notification
 - [x] Bubble monograms (instead of service logos)
 - [ ] Monogram badges on Home and the Calendar
-- [ ] Bubble themes, including seasonal ones, and sharing the bubbles as an image
+- [ ] Sharing the bubbles as an image
 - [ ] Play Store and App Store release
 
 ## License

@@ -1,4 +1,3 @@
-import { type BubbleThemeId, DEFAULT_BUBBLE_THEME, isBubbleThemeId } from './bubble-themes';
 import { MAX_DAYS_BEFORE, REMINDER_DAYS_BEFORE, REMINDER_HOUR } from './reminders';
 
 /** The user's preferences. Kept apart from the subscriptions, so loading demo data never resets them. */
@@ -10,19 +9,11 @@ export interface Settings {
   reminderHour: number;
   /** Whether the monthly roundup notification comes on the last day of each month. */
   monthlyRoundup: boolean;
-  /** The Bubbles chart's theme. A seasonal one is only drawn in its month (see `activeTheme`). */
-  bubbleTheme: BubbleThemeId;
 }
 
-/** What a new install starts with: the day before, at 9:00, the monthly roundup on, Classic bubbles. */
+/** What a new install starts with: the day before, at 9:00, with the monthly roundup on. */
 export function defaultSettings(): Settings {
-  return {
-    version: 1,
-    reminderDaysBefore: REMINDER_DAYS_BEFORE,
-    reminderHour: REMINDER_HOUR,
-    monthlyRoundup: true,
-    bubbleTheme: DEFAULT_BUBBLE_THEME,
-  };
+  return { version: 1, reminderDaysBefore: REMINDER_DAYS_BEFORE, reminderHour: REMINDER_HOUR, monthlyRoundup: true };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,31 +41,9 @@ function checkSwitch(value: unknown): boolean {
   return value;
 }
 
-function checkTheme(value: unknown): BubbleThemeId {
-  if (!isBubbleThemeId(value)) {
-    throw new RangeError('Bubble theme must be one of the app\'s themes');
-  }
-  return value;
-}
-
-/**
- * A saved theme as read back. Text that isn't a theme any more (for example one a later version
- * removed) falls back to the default rather than making all the settings unreadable.
- */
-function readTheme(value: unknown, fallback: BubbleThemeId): BubbleThemeId {
-  if (value === undefined) {
-    return fallback;
-  }
-  if (typeof value !== 'string') {
-    throw new RangeError('Bubble theme must be text');
-  }
-  return isBubbleThemeId(value) ? value : fallback;
-}
-
 /**
  * Reads saved settings. Nothing saved yet gives the defaults; a setting that is missing (for
- * example one added in a later version of the app) gets its default too, and so does a bubble
- * theme the app no longer has.
+ * example one added in a later version of the app) gets its default too.
  *
  * @param json - The saved text, or null if nothing has been saved.
  * @returns Checked settings.
@@ -105,7 +74,6 @@ export function parseSettings(json: string | null): Settings {
       raw.reminderDaysBefore === undefined ? defaults.reminderDaysBefore : checkDaysBefore(raw.reminderDaysBefore),
     reminderHour: raw.reminderHour === undefined ? defaults.reminderHour : checkHour(raw.reminderHour),
     monthlyRoundup: raw.monthlyRoundup === undefined ? defaults.monthlyRoundup : checkSwitch(raw.monthlyRoundup),
-    bubbleTheme: readTheme(raw.bubbleTheme, defaults.bubbleTheme),
   };
 }
 
@@ -122,7 +90,6 @@ export function serializeSettings(settings: Settings): string {
     reminderDaysBefore: checkDaysBefore(settings.reminderDaysBefore),
     reminderHour: checkHour(settings.reminderHour),
     monthlyRoundup: checkSwitch(settings.monthlyRoundup),
-    bubbleTheme: checkTheme(settings.bubbleTheme),
   });
 }
 
@@ -142,7 +109,6 @@ export function reminderTimingText(settings: Settings): string {
   }
   return `${when}, at ${settings.reminderHour}:00`;
 }
-
 
 /** The "days before" choices offered on the Settings screen. */
 export const REMINDER_DAY_OPTIONS: readonly number[] = [0, 1, 2, 3, 7];

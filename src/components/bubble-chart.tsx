@@ -4,10 +4,9 @@ import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { BubbleColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
-import type { BubbleTheme } from '@/lib/bubble-themes';
 import { type BubbleChartData, type ChartBubble, type PricedRow, prepareBubbleChart } from '@/lib/bubble-chart';
 import { displayAmount, displayNaira } from '@/lib/display';
 import { spendingInsights } from '@/lib/insights';
@@ -18,8 +17,8 @@ import { summarize } from '@/lib/summary';
 /** Either a chart ready to draw (with the size it was laid out for), or a message saying why not. */
 type ChartResult = { chart: BubbleChartData; width: number; height: number } | { error: string };
 
-/** Draws every subscription as a bubble in the theme's colours, with a details card for the tapped one. */
-export function BubbleChart({ data, bubbleTheme }: { data: SavedData; bubbleTheme: BubbleTheme }) {
+/** Draws every subscription as a bubble, with a details card for the tapped one. */
+export function BubbleChart({ data }: { data: SavedData }) {
   const today = useToday();
   const theme = useTheme();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -73,7 +72,6 @@ export function BubbleChart({ data, bubbleTheme }: { data: SavedData; bubbleThem
                 <BubbleShape
                   key={id}
                   item={item}
-                  fill={bubbleTheme.colors[item.row.subscription.currency]}
                   selected={id === selectedId}
                   outline={theme.text}
                   onPress={() => setSelectedId((current) => (current === id ? null : id))}
@@ -91,18 +89,16 @@ export function BubbleChart({ data, bubbleTheme }: { data: SavedData; bubbleThem
 
 function BubbleShape({
   item,
-  fill,
   selected,
   outline,
   onPress,
 }: {
   item: ChartBubble;
-  fill: string;
   selected: boolean;
   outline: string;
   onPress: () => void;
 }) {
-  const { bubble, label } = item;
+  const { bubble, label, row } = item;
   // Alone, the title is centred: its baseline sits about a third of the font size below the middle.
   const titleY = label.amount === null ? bubble.y + Math.round(label.titleSize * 0.35) : bubble.y - 2;
   return (
@@ -112,7 +108,7 @@ function BubbleShape({
         cy={bubble.y}
         // Pull the outline inside the edge so it never touches a neighbour.
         r={selected ? bubble.r - 1.5 : bubble.r}
-        fill={fill}
+        fill={BubbleColors[row.subscription.currency]}
         stroke={selected ? outline : 'none'}
         strokeWidth={selected ? 3 : 0}
       />
@@ -176,18 +172,18 @@ function Insights({ lines }: { lines: string[] }) {
   );
 }
 
-/** The colour key: which colour means Naira and which means dollars in the current theme. */
-export function BubbleLegend({ bubbleTheme }: { bubbleTheme: BubbleTheme }) {
+/** The colour key: which colour means Naira and which means dollars. */
+export function BubbleLegend() {
   return (
     <View style={styles.legend}>
       <View style={styles.legendItem}>
-        <View style={[styles.legendDot, { backgroundColor: bubbleTheme.colors.NGN }]} />
+        <View style={[styles.legendDot, { backgroundColor: BubbleColors.NGN }]} />
         <ThemedText type="small" themeColor="textSecondary">
           Naira
         </ThemedText>
       </View>
       <View style={styles.legendItem}>
-        <View style={[styles.legendDot, { backgroundColor: bubbleTheme.colors.USD }]} />
+        <View style={[styles.legendDot, { backgroundColor: BubbleColors.USD }]} />
         <ThemedText type="small" themeColor="textSecondary">
           Dollars
         </ThemedText>

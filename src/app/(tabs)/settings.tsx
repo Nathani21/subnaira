@@ -25,7 +25,7 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const { state, update, saveError } = useSettings();
   // Choices tapped here, shown straight away while they save. Only the changed fields are kept and
-  // saved, so a choice made on another screen (the bubble theme) is never overwritten from here.
+  // saved, so a setting changed on another screen would never be overwritten from here.
   const [pending, setPending] = useState<Partial<Settings>>({});
   // Counts taps, so only the latest tap's save clears `pending`.
   const latestTap = useRef(0);
