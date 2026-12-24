@@ -30,3 +30,14 @@ export function isReminderData(data: unknown): boolean {
     typeof (data as { subscriptionId?: unknown }).subscriptionId === 'string'
   );
 }
+
+/** Some notifications couldn't be scheduled; `failed` holds their identifiers. The rest were. */
+export class ScheduleError extends Error {
+  readonly failed: readonly string[];
+
+  constructor(message: string, failed: readonly string[]) {
+    super(message);
+    this.name = 'ScheduleError';
+    this.failed = failed;
+  }
+}

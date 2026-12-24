@@ -5,7 +5,6 @@ import {
   askForReminders,
   getReminderStatus,
   type ReminderStatus,
-  ScheduleError,
   scheduleCatchUps,
   scheduleReminders,
   scheduleRoundups,
@@ -13,10 +12,10 @@ import {
 import { useSavedData } from '@/hooks/use-saved-data';
 import { useSettings } from '@/hooks/use-settings';
 import { useToday } from '@/hooks/use-today';
+import { createCatchUpRunner } from '@/lib/catch-up-runner';
 import type { IsoDate } from '@/lib/dates';
 import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
 import { roundupSchedule, type ScheduledRoundup } from '@/lib/roundup';
-import { catchUpIdentifiers, type TrialCatchUp, trialCatchUps } from '@/lib/trial-catch-up';
 
 /** What screens can show about notifications, and what they can do. */
 export interface RemindersValue {
@@ -58,8 +57,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const [roundupError, setRoundupError] = useState<string | null>(null);
   // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
   const [checkedAt, setCheckedAt] = useState(() => new Date());
-  // The free trials already dealt with, by catch-up name; null until the saved data has loaded.
-  const handledTrials = useRef<Set<string> | null>(null);
+  // Remembers which free trials have been dealt with, for as long as the app is open.
+  const [catchUps] = useState(() => createCatchUpRunner(scheduleCatchUps));
   // Ignore results that arrive after the app has closed this provider.
   const mounted = useRef(true);
 
@@ -139,47 +138,30 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   }, [status, data, daysBefore, hour, today, checkedAt]);
 
   // Catch-ups: when a free trial is saved too late for its normal reminder, one comes an hour later.
-  // Each trial is dealt with once, so re-planning never repeats or postpones one.
+  // The runner deals with each trial once, so running again on each check only retries what failed and
+  // cancels what's no longer needed.
   useEffect(() => {
     if (data === null) {
       return;
     }
-    const names = catchUpIdentifiers(data);
-    // The trials loaded when the app opened aren't new.
-    handledTrials.current ??= new Set(names);
-    // While notifications are off nothing is marked, so a trial saved just before turning them on counts.
+    // Noted even while notifications are off, so a trial saved just before turning them on counts as new.
+    catchUps.open(data);
     if (status !== 'on' || daysBefore === null || hour === null) {
       return;
     }
-    let catchUps: TrialCatchUp[];
-    try {
-      catchUps = trialCatchUps(handledTrials.current, data, new Date(), { daysBefore, hour });
-    } catch (reason) {
-      setCatchUpError(`Couldn't plan the free trial reminder (${errorText(reason)}).`);
-      return;
-    }
-    // Marked before scheduling finishes, so another save meanwhile can't plan the same one again.
-    handledTrials.current = new Set(names);
-    // Runs even with nothing new: it also cancels catch-ups whose trial is gone, e.g. one deleted just
-    // before the app was closed.
-    scheduleCatchUps(catchUps, names).then(
+    catchUps.run(data, { daysBefore, hour }).then(
       () => {
         if (mounted.current) {
           setCatchUpError(null);
         }
       },
       (reason: unknown) => {
-        // Only the ones that failed are tried again, with the next change.
-        const failed = reason instanceof ScheduleError ? reason.failed : catchUps.map((item) => item.identifier);
-        for (const identifier of failed) {
-          handledTrials.current?.delete(identifier);
-        }
         if (mounted.current) {
           setCatchUpError(`Couldn't schedule the free trial reminder (${errorText(reason)}).`);
         }
       },
     );
-  }, [status, data, daysBefore, hour]);
+  }, [catchUps, status, data, daysBefore, hour, checkedAt]);
 
   // Roundups: re-planned when the data, the switch, the hour or the day changes, or on each check.
   // Never touches reminders, and a failure here never hides a reminder that was scheduled.

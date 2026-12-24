@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
+import { isReminderData, reminderIdentifier, ScheduleError } from '@/lib/notification-kinds';
 import type { ScheduledReminder } from '@/lib/reminders';
 import { isRoundupIdentifier, type ScheduledRoundup } from '@/lib/roundup';
 import { isCatchUpIdentifier, type TrialCatchUp } from '@/lib/trial-catch-up';
@@ -91,17 +91,6 @@ interface Planned {
   body: string;
   data: Record<string, unknown>;
   at: Date;
-}
-
-/** Some notifications couldn't be scheduled; `failed` holds their identifiers. The rest were. */
-export class ScheduleError extends Error {
-  readonly failed: readonly string[];
-
-  constructor(message: string, failed: readonly string[]) {
-    super(message);
-    this.name = 'ScheduleError';
-    this.failed = failed;
-  }
 }
 
 /**
