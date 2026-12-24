@@ -5,12 +5,14 @@ import {
   askForReminders,
   getReminderStatus,
   type ReminderStatus,
+  scheduleCatchUps,
   scheduleReminders,
   scheduleRoundups,
 } from '@/data/notifications';
 import { useSavedData } from '@/hooks/use-saved-data';
 import { useSettings } from '@/hooks/use-settings';
 import { useToday } from '@/hooks/use-today';
+import { createCatchUpRunner } from '@/lib/catch-up-runner';
 import type { IsoDate } from '@/lib/dates';
 import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
 import { roundupSchedule, type ScheduledRoundup } from '@/lib/roundup';
@@ -22,7 +24,7 @@ export interface RemindersValue {
   /** The next reminder that was scheduled, if any. */
   next: ScheduledReminder | null;
   today: IsoDate;
-  /** A reminder problem, otherwise a roundup problem, otherwise null. */
+  /** A reminder problem, otherwise a trial catch-up problem, otherwise a roundup problem, otherwise null. */
   error: string | null;
   /** Asks the user to allow notifications. */
   turnOn: () => Promise<void>;
@@ -51,9 +53,12 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ReminderStatus | 'checking'>('checking');
   const [next, setNext] = useState<ScheduledReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [catchUpError, setCatchUpError] = useState<string | null>(null);
   const [roundupError, setRoundupError] = useState<string | null>(null);
   // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
   const [checkedAt, setCheckedAt] = useState(() => new Date());
+  // Remembers which free trials have been dealt with, for as long as the app is open.
+  const [catchUps] = useState(() => createCatchUpRunner(scheduleCatchUps));
   // Ignore results that arrive after the app has closed this provider.
   const mounted = useRef(true);
 
@@ -132,6 +137,32 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     };
   }, [status, data, daysBefore, hour, today, checkedAt]);
 
+  // Catch-ups: when a free trial is saved too late for its normal reminder, one comes an hour later.
+  // The runner deals with each trial once, so running again on each check only retries what failed and
+  // cancels what's no longer needed.
+  useEffect(() => {
+    if (data === null) {
+      return;
+    }
+    // Noted even while notifications are off, so a trial saved just before turning them on counts as new.
+    catchUps.open(data);
+    if (status !== 'on' || daysBefore === null || hour === null) {
+      return;
+    }
+    catchUps.run(data, { daysBefore, hour }).then(
+      () => {
+        if (mounted.current) {
+          setCatchUpError(null);
+        }
+      },
+      (reason: unknown) => {
+        if (mounted.current) {
+          setCatchUpError(`Couldn't schedule the free trial reminder (${errorText(reason)}).`);
+        }
+      },
+    );
+  }, [catchUps, status, data, daysBefore, hour, checkedAt]);
+
   // Roundups: re-planned when the data, the switch, the hour or the day changes, or on each check.
   // Never touches reminders, and a failure here never hides a reminder that was scheduled.
   useEffect(() => {
@@ -179,8 +210,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, next, today, error: error ?? roundupError, turnOn, recheck }),
-    [status, next, today, error, roundupError, turnOn, recheck],
+    () => ({ status, next, today, error: error ?? catchUpError ?? roundupError, turnOn, recheck }),
+    [status, next, today, error, catchUpError, roundupError, turnOn, recheck],
   );
   return <RemindersContext.Provider value={value}>{children}</RemindersContext.Provider>;
 }

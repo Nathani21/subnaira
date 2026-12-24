@@ -1,9 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
+import { isReminderData, reminderIdentifier, ScheduleError } from '@/lib/notification-kinds';
 import type { ScheduledReminder } from '@/lib/reminders';
 import { isRoundupIdentifier, type ScheduledRoundup } from '@/lib/roundup';
+import { isCatchUpIdentifier, type TrialCatchUp } from '@/lib/trial-catch-up';
 
 /** Whether the app may show reminders on this phone. */
 export type ReminderStatus = 'on' | 'off' | 'blocked' | 'unavailable';
@@ -95,10 +96,11 @@ interface Planned {
 /**
  * Schedules each notification on its own, so one failure doesn't stop the rest.
  *
- * @throws Error naming how many failed, after trying them all.
+ * @throws ScheduleError saying which failed, after trying them all.
  */
 async function scheduleEach(planned: readonly Planned[], what: string): Promise<void> {
-  const failures: unknown[] = [];
+  const failed: string[] = [];
+  let firstError: unknown;
   for (const item of planned) {
     try {
       await Notifications.scheduleNotificationAsync({
@@ -111,12 +113,15 @@ async function scheduleEach(planned: readonly Planned[], what: string): Promise<
         },
       });
     } catch (error) {
-      failures.push(error);
+      if (failed.length === 0) {
+        firstError = error;
+      }
+      failed.push(item.identifier);
     }
   }
-  if (failures.length > 0) {
-    const first = failures[0] instanceof Error ? failures[0].message : String(failures[0]);
-    throw new Error(`${failures.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`);
+  if (failed.length > 0) {
+    const first = firstError instanceof Error ? firstError.message : String(firstError);
+    throw new ScheduleError(`${failed.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`, failed);
   }
 }
 
@@ -172,6 +177,26 @@ export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise
         at: roundup.at,
       })),
       'roundups',
+    );
+  });
+}
+
+/**
+ * Schedules catch-up reminders for late free trials, and cancels any whose trial is gone. Catch-ups
+ * already waiting for other trials are left alone, as are reminders and roundups.
+ *
+ * @param catchUps - From `trialCatchUps`; all in the future.
+ * @param allowed - From `catchUpIdentifiers`: the names that may stay scheduled.
+ * @throws ScheduleError if some couldn't be scheduled; the others were.
+ */
+export function scheduleCatchUps(catchUps: readonly TrialCatchUp[], allowed: readonly string[]): Promise<void> {
+  return enqueue(async () => {
+    await setUpOnce();
+    await cancelWhere(({ identifier }) => isCatchUpIdentifier(identifier) && !allowed.includes(identifier));
+    await scheduleEach(
+      // No `subscriptionId` in the data: that would mark it as a normal reminder, cancelled on every re-plan.
+      catchUps.map((catchUp) => ({ ...catchUp, data: { kind: 'trial-catch-up' } })),
+      'trial reminders',
     );
   });
 }

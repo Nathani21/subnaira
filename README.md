@@ -23,7 +23,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 
 - **Monthly total in Naira.** Weekly, monthly, quarterly and yearly charges are all spread over a month, and dollar subscriptions are converted at the rate you set
 - **Soonest charge first.** "Tomorrow", "In 3 days"… for every subscription
-- **Free trials.** Mark a subscription as a free trial and it shows *"Free trial · ends Tue 15 Dec"*. The reminder before it ends says *"Your Netflix free trial ends tomorrow. Cancel now if you don't want to pay ₦6,500."* Add a trial as soon as you start it: if its reminder time has already passed (say the trial ends tomorrow, reminders are set for the day before at 9:00, and it's now 10:00), there's no trial reminder
+- **Free trials.** Mark a subscription as a free trial and it shows *"Free trial · ends Tue 15 Dec"*. The reminder before it ends says *"Your Netflix free trial ends tomorrow. Cancel now if you don't want to pay ₦6,500."* Added one after its reminder time had already passed? A catch-up reminder comes about an hour later, unless the trial is over by then
 - **Calendar.** A month view with a green dot on every payment day and a red dot where a free trial ends. Tap a day to see what's due
 - **Bubbles view.** Each subscription is a bubble sized by what it costs you per month (green for Naira, blue for dollars), so the expensive ones stand out. Names that don't fit become a short monogram ("MD" for Mobile data), and quick facts show how much of your spending is in dollars and what it adds up to in a year
 - **Renewal reminders.** A notification before upcoming charges, e.g. *"ChatGPT Plus renews tomorrow: $20 (about ₦30,000)"*. Choose how many days before and what time in Settings. Reminders are planned ahead (the next five renewals of each subscription, up to 60 in all) and topped up whenever you open the app, so open it now and then to keep them coming
@@ -40,7 +40,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 | Storage | AsyncStorage, one versioned JSON document (upgraded automatically from older versions), validated on every read and write |
 | Charts | Circle packing with `d3-hierarchy`, drawn with `react-native-svg` |
 | Notifications | `expo-notifications` local notifications (no push server needed): renewal reminders and the monthly roundup, each kind scheduled and cancelled by name |
-| Tests | Jest (`jest-expo`), 571 tests |
+| Tests | Jest (`jest-expo`), 603 tests |
 | CI | GitHub Actions: type check + tests on every pull request |
 | Review | Every change goes through a pull request reviewed by CodeRabbit; `main` is protected |
 
@@ -97,7 +97,7 @@ npm run typecheck   # TypeScript check
 - [x] Calendar
 - [x] Monthly roundup notification
 - [x] Bubble monograms (instead of service logos)
-- [ ] Monogram badges on Home and the Calendar
+- [x] Monogram badges on Home and the Calendar
 - [ ] Sharing the bubbles as an image
 - [ ] Play Store and App Store release
 
