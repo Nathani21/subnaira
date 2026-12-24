@@ -25,7 +25,9 @@ const withSubs = (subscriptions: Subscription[], rateKoboPerDollar: number | nul
   subscriptions,
 });
 
-const none = emptySavedData();
+/** The names of these trials, as already dealt with. */
+const handled = (...subscriptions: Subscription[]) => new Set(catchUpIdentifiers(withSubs(subscriptions)));
+const none = handled();
 const timing = { daysBefore: 1, hour: 9 };
 /** 22 December 2026 at the given time: the day before the trial ends. */
 const dec22 = (hour: number, minute = 0) => new Date(2026, 11, 22, hour, minute);
@@ -82,22 +84,27 @@ describe('trialCatchUps', () => {
   });
 
   it('does not repeat itself for a trial that was already there', () => {
-    const data = withSubs([trial()]);
-    expect(trialCatchUps(data, data, dec22(14), timing)).toEqual([]);
+    expect(trialCatchUps(handled(trial()), withSubs([trial()]), dec22(14), timing)).toEqual([]);
   });
 
   it('does not repeat itself when only the name or price changes', () => {
     const after = withSubs([trial({ name: 'Netflix Premium', amount: 850_000 })]);
-    expect(trialCatchUps(withSubs([trial()]), after, dec22(14), timing)).toEqual([]);
+    expect(trialCatchUps(handled(trial()), after, dec22(14), timing)).toEqual([]);
+  });
+
+  it('tries again only the one that failed', () => {
+    const [scheduled, failed] = [trial({ id: 'scheduled' }), trial({ id: 'failed' })];
+    const catchUps = trialCatchUps(handled(scheduled), withSubs([scheduled, failed]), dec22(16), timing);
+    expect(catchUps.map((c) => c.identifier)).toEqual(['trial-catch-up:failed:2026-12-23']);
   });
 
   it('catches up when the end date is moved closer', () => {
-    const before = withSubs([trial({ firstCharge: '2026-12-30' })]);
+    const before = handled(trial({ firstCharge: '2026-12-30' }));
     expect(trialCatchUps(before, withSubs([trial()]), dec22(14), timing)).toHaveLength(1);
   });
 
   it('catches up when a subscription is changed into a free trial', () => {
-    expect(trialCatchUps(withSubs([paid()]), withSubs([trial()]), dec22(14), timing)).toHaveLength(1);
+    expect(trialCatchUps(handled(paid()), withSubs([trial()]), dec22(14), timing)).toHaveLength(1);
   });
 
   it('only covers the late trials among several', () => {
@@ -107,7 +114,7 @@ describe('trialCatchUps', () => {
       trial({ id: 'early', firstCharge: '2026-12-30' }),
       paid({ id: 'paid' }),
     ]);
-    const catchUps = trialCatchUps(withSubs([trial({ id: 'old' })]), after, dec22(14), timing);
+    const catchUps = trialCatchUps(handled(trial({ id: 'old' })), after, dec22(14), timing);
     expect(catchUps.map((c) => c.identifier)).toEqual(['trial-catch-up:late:2026-12-23']);
   });
 

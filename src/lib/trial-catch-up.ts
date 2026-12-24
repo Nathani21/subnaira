@@ -45,22 +45,27 @@ export function catchUpIdentifiers(data: SavedData): string[] {
  * reminders the day before at 9:00, a trial added at 14:00 that ends tomorrow would otherwise get
  * no warning before it charges.
  *
- * Only trials that are new since `before`, or whose end date changed, are considered: an older
- * trial has already had its normal reminder, and must not be reminded twice.
+ * Trials whose name (see `catchUpIdentifiers`) is in `handled` are left out: they were there when the
+ * app opened, or have already been dealt with, and must not be reminded twice. A trial moved to
+ * another date has a new name, so it is looked at again.
  *
- * @param before - The saved data before the change.
- * @param after - The saved data now.
+ * @param handled - The names of trials already dealt with.
+ * @param data - The saved data.
  * @param now - The current moment.
  * @param timing - When normal reminders come.
  * @returns One reminder per late trial, `CATCH_UP_DELAY_MS` from now. None if the trial will be over by then.
  * @throws RangeError if `now` or `timing` is invalid (see `reminderSchedule`).
  */
-export function trialCatchUps(before: SavedData, after: SavedData, now: Date, timing: ReminderTiming): TrialCatchUp[] {
+export function trialCatchUps(
+  handled: ReadonlySet<string>,
+  data: SavedData,
+  now: Date,
+  timing: ReminderTiming,
+): TrialCatchUp[] {
   const today = toIsoDate(now);
   const at = new Date(now.getTime() + CATCH_UP_DELAY_MS);
-  const known = new Set(catchUpIdentifiers(before));
-  return after.subscriptions.flatMap((subscription) => {
-    if (subscription.freeTrial !== true || known.has(catchUpIdentifier(subscription))) {
+  return data.subscriptions.flatMap((subscription) => {
+    if (subscription.freeTrial !== true || handled.has(catchUpIdentifier(subscription))) {
       return [];
     }
     // Counted from the day it is shown, so one that arrives after midnight still says the right day.
@@ -68,7 +73,7 @@ export function trialCatchUps(before: SavedData, after: SavedData, now: Date, ti
     if (daysLeft < 0) {
       return [];
     }
-    const hasNormalReminder = reminderSchedule({ ...after, subscriptions: [subscription] }, today, now, timing).some(
+    const hasNormalReminder = reminderSchedule({ ...data, subscriptions: [subscription] }, today, now, timing).some(
       (reminder) => reminder.chargeDate === subscription.firstCharge,
     );
     if (hasNormalReminder) {
@@ -77,7 +82,7 @@ export function trialCatchUps(before: SavedData, after: SavedData, now: Date, ti
     return [
       {
         identifier: catchUpIdentifier(subscription),
-        ...reminderText(subscription, subscription.firstCharge, daysLeft, after.rateKoboPerDollar),
+        ...reminderText(subscription, subscription.firstCharge, daysLeft, data.rateKoboPerDollar),
         at,
       },
     ];

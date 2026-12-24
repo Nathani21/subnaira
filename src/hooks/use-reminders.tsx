@@ -5,6 +5,7 @@ import {
   askForReminders,
   getReminderStatus,
   type ReminderStatus,
+  ScheduleError,
   scheduleCatchUps,
   scheduleReminders,
   scheduleRoundups,
@@ -15,7 +16,6 @@ import { useToday } from '@/hooks/use-today';
 import type { IsoDate } from '@/lib/dates';
 import { reminderSchedule, type ScheduledReminder } from '@/lib/reminders';
 import { roundupSchedule, type ScheduledRoundup } from '@/lib/roundup';
-import type { SavedData } from '@/lib/subscriptions';
 import { catchUpIdentifiers, type TrialCatchUp, trialCatchUps } from '@/lib/trial-catch-up';
 
 /** What screens can show about notifications, and what they can do. */
@@ -58,8 +58,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const [roundupError, setRoundupError] = useState<string | null>(null);
   // When reminders were last checked; updating it re-plans, so past reminders drop off "Next".
   const [checkedAt, setCheckedAt] = useState(() => new Date());
-  // The data that late trials were last looked for in; null until the saved data has loaded.
-  const caughtUpWith = useRef<SavedData | null>(null);
+  // The free trials already dealt with, by catch-up name; null until the saved data has loaded.
+  const handledTrials = useRef<Set<string> | null>(null);
   // Ignore results that arrive after the app has closed this provider.
   const mounted = useRef(true);
 
@@ -139,36 +139,41 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   }, [status, data, daysBefore, hour, today, checkedAt]);
 
   // Catch-ups: when a free trial is saved too late for its normal reminder, one comes an hour later.
-  // Each change to the data is compared with the data before it, so re-planning never repeats one.
+  // Each trial is dealt with once, so re-planning never repeats or postpones one.
   useEffect(() => {
     if (data === null) {
       return;
     }
-    if (caughtUpWith.current === null) {
-      // What was loaded when the app opened: these trials aren't new.
-      caughtUpWith.current = data;
-      return;
-    }
-    // While notifications are off the comparison waits, so a trial saved just before turning them on counts.
-    if (status !== 'on' || daysBefore === null || hour === null || caughtUpWith.current === data) {
+    const names = catchUpIdentifiers(data);
+    // The trials loaded when the app opened aren't new.
+    handledTrials.current ??= new Set(names);
+    // While notifications are off nothing is marked, so a trial saved just before turning them on counts.
+    if (status !== 'on' || daysBefore === null || hour === null) {
       return;
     }
     let catchUps: TrialCatchUp[];
     try {
-      catchUps = trialCatchUps(caughtUpWith.current, data, new Date(), { daysBefore, hour });
+      catchUps = trialCatchUps(handledTrials.current, data, new Date(), { daysBefore, hour });
     } catch (reason) {
       setCatchUpError(`Couldn't plan the free trial reminder (${errorText(reason)}).`);
       return;
     }
-    scheduleCatchUps(catchUps, catchUpIdentifiers(data)).then(
+    // Marked before scheduling finishes, so another save meanwhile can't plan the same one again.
+    handledTrials.current = new Set(names);
+    // Runs even with nothing new: it also cancels catch-ups whose trial is gone, e.g. one deleted just
+    // before the app was closed.
+    scheduleCatchUps(catchUps, names).then(
       () => {
-        // Only now, so a failed one is tried again with the next change.
-        caughtUpWith.current = data;
         if (mounted.current) {
           setCatchUpError(null);
         }
       },
       (reason: unknown) => {
+        // Only the ones that failed are tried again, with the next change.
+        const failed = reason instanceof ScheduleError ? reason.failed : catchUps.map((item) => item.identifier);
+        for (const identifier of failed) {
+          handledTrials.current?.delete(identifier);
+        }
         if (mounted.current) {
           setCatchUpError(`Couldn't schedule the free trial reminder (${errorText(reason)}).`);
         }

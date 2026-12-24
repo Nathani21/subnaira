@@ -93,13 +93,25 @@ interface Planned {
   at: Date;
 }
 
+/** Some notifications couldn't be scheduled; `failed` holds their identifiers. The rest were. */
+export class ScheduleError extends Error {
+  readonly failed: readonly string[];
+
+  constructor(message: string, failed: readonly string[]) {
+    super(message);
+    this.name = 'ScheduleError';
+    this.failed = failed;
+  }
+}
+
 /**
  * Schedules each notification on its own, so one failure doesn't stop the rest.
  *
- * @throws Error naming how many failed, after trying them all.
+ * @throws ScheduleError saying which failed, after trying them all.
  */
 async function scheduleEach(planned: readonly Planned[], what: string): Promise<void> {
-  const failures: unknown[] = [];
+  const failed: string[] = [];
+  let firstError: unknown;
   for (const item of planned) {
     try {
       await Notifications.scheduleNotificationAsync({
@@ -112,12 +124,15 @@ async function scheduleEach(planned: readonly Planned[], what: string): Promise<
         },
       });
     } catch (error) {
-      failures.push(error);
+      if (failed.length === 0) {
+        firstError = error;
+      }
+      failed.push(item.identifier);
     }
   }
-  if (failures.length > 0) {
-    const first = failures[0] instanceof Error ? failures[0].message : String(failures[0]);
-    throw new Error(`${failures.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`);
+  if (failed.length > 0) {
+    const first = firstError instanceof Error ? firstError.message : String(firstError);
+    throw new ScheduleError(`${failed.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`, failed);
   }
 }
 
@@ -183,6 +198,7 @@ export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise
  *
  * @param catchUps - From `trialCatchUps`; all in the future.
  * @param allowed - From `catchUpIdentifiers`: the names that may stay scheduled.
+ * @throws ScheduleError if some couldn't be scheduled; the others were.
  */
 export function scheduleCatchUps(catchUps: readonly TrialCatchUp[], allowed: readonly string[]): Promise<void> {
   return enqueue(async () => {
