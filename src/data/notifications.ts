@@ -1,7 +1,8 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { isReminderData, reminderIdentifier, ScheduleError } from '@/lib/notification-kinds';
+import { isReminderData, reminderIdentifier } from '@/lib/notification-kinds';
+import { type NotificationPhone, replaceNotifications } from '@/lib/notification-sync';
 import type { ScheduledReminder } from '@/lib/reminders';
 import { isRoundupIdentifier, type ScheduledRoundup } from '@/lib/roundup';
 import { isCatchUpIdentifier, type TrialCatchUp } from '@/lib/trial-catch-up';
@@ -74,56 +75,22 @@ export async function askForReminders(): Promise<ReminderStatus> {
   return toStatus(await Notifications.requestPermissionsAsync());
 }
 
-/** Cancels every scheduled notification that `matches` picks, and leaves the rest alone. */
-async function cancelWhere(matches: (request: Notifications.NotificationRequest) => boolean): Promise<void> {
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  for (const request of scheduled) {
-    if (matches(request)) {
-      await Notifications.cancelScheduledNotificationAsync(request.identifier);
-    }
-  }
-}
-
-/** One notification to schedule, whatever its kind. */
-interface Planned {
-  identifier: string;
-  title: string;
-  body: string;
-  data: Record<string, unknown>;
-  at: Date;
-}
-
-/**
- * Schedules each notification on its own, so one failure doesn't stop the rest.
- *
- * @throws ScheduleError saying which failed, after trying them all.
- */
-async function scheduleEach(planned: readonly Planned[], what: string): Promise<void> {
-  const failed: string[] = [];
-  let firstError: unknown;
-  for (const item of planned) {
-    try {
-      await Notifications.scheduleNotificationAsync({
-        identifier: item.identifier,
-        content: { title: item.title, body: item.body, data: item.data },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: item.at,
-          ...(channelId === undefined ? {} : { channelId }),
-        },
-      });
-    } catch (error) {
-      if (failed.length === 0) {
-        firstError = error;
-      }
-      failed.push(item.identifier);
-    }
-  }
-  if (failed.length > 0) {
-    const first = firstError instanceof Error ? firstError.message : String(firstError);
-    throw new ScheduleError(`${failed.length} of ${planned.length} ${what} couldn't be scheduled: ${first}`, failed);
-  }
-}
+/** The phone's own notifications, in the shape `replaceNotifications` needs. */
+const phone: NotificationPhone<Notifications.NotificationRequest> = {
+  list: () => Notifications.getAllScheduledNotificationsAsync(),
+  cancel: (identifier) => Notifications.cancelScheduledNotificationAsync(identifier),
+  schedule: async ({ identifier, title, body, data, at }) => {
+    await Notifications.scheduleNotificationAsync({
+      identifier,
+      content: { title, body, data },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: at,
+        ...(channelId === undefined ? {} : { channelId }),
+      },
+    });
+  },
+};
 
 // Every sync waits for the one before, so two can never mix their cancels and schedules,
 // whether they are reminders or roundups.
@@ -144,8 +111,9 @@ function enqueue(task: () => Promise<void>): Promise<void> {
 export function scheduleReminders(reminders: readonly ScheduledReminder[]): Promise<void> {
   return enqueue(async () => {
     await setUpOnce();
-    await cancelWhere((request) => isReminderData(request.content.data));
-    await scheduleEach(
+    await replaceNotifications(
+      phone,
+      (request) => isReminderData(request.content.data),
       reminders.map((reminder) => ({
         identifier: reminderIdentifier(reminder),
         title: reminder.title,
@@ -167,8 +135,9 @@ export function scheduleReminders(reminders: readonly ScheduledReminder[]): Prom
 export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise<void> {
   return enqueue(async () => {
     await setUpOnce();
-    await cancelWhere((request) => isRoundupIdentifier(request.identifier));
-    await scheduleEach(
+    await replaceNotifications(
+      phone,
+      (request) => isRoundupIdentifier(request.identifier),
       roundups.map((roundup) => ({
         identifier: roundup.identifier,
         title: roundup.title,
@@ -187,13 +156,14 @@ export function scheduleRoundups(roundups: readonly ScheduledRoundup[]): Promise
  *
  * @param catchUps - From `trialCatchUps`; all in the future.
  * @param allowed - From `catchUpIdentifiers`: the names that may stay scheduled.
- * @throws ScheduleError if some couldn't be scheduled; the others were.
+ * @throws ScheduleError if something went wrong; everything else was still done.
  */
 export function scheduleCatchUps(catchUps: readonly TrialCatchUp[], allowed: readonly string[]): Promise<void> {
   return enqueue(async () => {
     await setUpOnce();
-    await cancelWhere(({ identifier }) => isCatchUpIdentifier(identifier) && !allowed.includes(identifier));
-    await scheduleEach(
+    await replaceNotifications(
+      phone,
+      ({ identifier }) => isCatchUpIdentifier(identifier) && !allowed.includes(identifier),
       // No `subscriptionId` in the data: that would mark it as a normal reminder, cancelled on every re-plan.
       catchUps.map((catchUp) => ({ ...catchUp, data: { kind: 'trial-catch-up' } })),
       'trial reminders',
