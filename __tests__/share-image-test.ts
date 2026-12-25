@@ -66,6 +66,14 @@ describe('prepareShareImage', () => {
     expect(image?.headline).toBe('More than 99% is Gym');
   });
 
+  it.each([
+    ['one enormous subscription', ['Rocket'], '100% is Rocket'],
+    ['two enormous subscriptions', ['Rocket', 'Yacht'], '50% is Rocket'],
+  ])('works out the share of %s', (_name, names, headline) => {
+    const enormous = names.map((name) => sub(name, { amount: 100_000_000_000_000 })); // ₦1 trillion each
+    expect(imageOf(withSubs(...enormous))?.headline).toBe(headline);
+  });
+
   it('leaves out a subscription that costs nothing', () => {
     const image = imageOf(withSubs(sub('Netflix'), sub('Free plan', { amount: 0 })));
     expect(image?.bubbles.map(({ id }) => id)).toEqual(['Netflix']);
