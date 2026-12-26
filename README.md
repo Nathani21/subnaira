@@ -26,6 +26,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 - **Free trials.** Mark a subscription as a free trial and it shows *"Free trial · ends Tue 15 Dec"*. The reminder before it ends says *"Your Netflix free trial ends tomorrow. Cancel now if you don't want to pay ₦6,500."* Added one after its reminder time had already passed? A catch-up reminder comes about an hour later, unless the trial is over by then
 - **Calendar.** A month view with a green dot on every payment day and a red dot where a free trial ends. Tap a day to see what's due
 - **Bubbles view.** Each subscription is a bubble sized by what it costs you per month (green for Naira, blue for dollars), so the expensive ones stand out. Names that don't fit become a short monogram ("MD" for Mobile data), and quick facts show how much of your spending is in dollars and what it adds up to in a year
+- **Share without showing amounts.** The Share button on Bubbles makes a picture with percentages only (*"47% is ChatGPT Plus"*) and opens the phone's share menu. The picture is made on the phone, and nothing is sent until you choose where
 - **Renewal reminders.** A notification before upcoming charges, e.g. *"ChatGPT Plus renews tomorrow: $20 (about ₦30,000)"*. Choose how many days before and what time in Settings. Reminders are planned ahead (the next five renewals of each subscription, up to 60 in all) and topped up whenever you open the app, so open it now and then to keep them coming
 - **Monthly roundup.** On the last day of each month: what your subscriptions came to that month, plus one true (and slightly cheeky) line, e.g. *"November: ₦42,235 on subscriptions 💸 · 55% of it was in dollars. The exchange rate sends its regards 📉"*. It's an estimate worked out from the subscriptions you have saved, not a record of payments from your bank. Can be switched off
 - **Add, edit and delete** subscriptions, with friendly validation that never throws away what you typed
@@ -39,6 +40,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 | State | Shared providers for saved data, settings and notification planning, so a change on any screen shows everywhere at once |
 | Storage | AsyncStorage, one versioned JSON document (upgraded automatically from older versions), validated on every read and write |
 | Charts | Circle packing with `d3-hierarchy`, drawn with `react-native-svg` |
+| Sharing | `react-native-view-shot` turns the picture into a PNG, `expo-sharing` opens the share menu |
 | Notifications | `expo-notifications` local notifications (no push server needed): renewal reminders and the monthly roundup, each kind scheduled and cancelled by name |
 | Tests | Jest (`jest-expo`), 624 tests |
 | CI | GitHub Actions: type check + tests on every pull request |
@@ -98,7 +100,7 @@ npm run typecheck   # TypeScript check
 - [x] Monthly roundup notification
 - [x] Bubble monograms (instead of service logos)
 - [x] Monogram badges on Home and the Calendar
-- [ ] Sharing the bubbles as an image
+- [x] Sharing the bubbles as an image, with percentages instead of amounts
 - [ ] Play Store and App Store release
 
 ## License
