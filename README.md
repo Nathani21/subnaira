@@ -40,7 +40,7 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
 | Storage | AsyncStorage, one versioned JSON document (upgraded automatically from older versions), validated on every read and write |
 | Charts | Circle packing with `d3-hierarchy`, drawn with `react-native-svg` |
 | Notifications | `expo-notifications` local notifications (no push server needed): renewal reminders and the monthly roundup, each kind scheduled and cancelled by name |
-| Tests | Jest (`jest-expo`), 622 tests |
+| Tests | Jest (`jest-expo`), 624 tests |
 | CI | GitHub Actions: type check + tests on every pull request |
 | Review | Every change goes through a pull request reviewed by CodeRabbit; `main` is protected |
 

@@ -1,9 +1,5 @@
 import { displayNaira } from './display';
-import { divideRoundHalfUp } from './money';
 import type { SubscriptionRow, Summary } from './summary';
-
-/** The biggest amount that can be multiplied by 100 and stay exact. */
-const MAX_EXACT_PART = Math.floor(Number.MAX_SAFE_INTEGER / 100);
 
 /**
  * A share as a whole percentage for people to read. Never says "0%" for something that isn't zero,
@@ -14,9 +10,10 @@ const MAX_EXACT_PART = Math.floor(Number.MAX_SAFE_INTEGER / 100);
  * @returns For example "34%", "less than 1%" or "more than 99%".
  */
 export function percentText(part: number, whole: number): string {
-  // Above about ₦900 billion, compare in thousands of kobo: far finer than a whole percent needs.
-  const unit = part > MAX_EXACT_PART ? 1000 : 1;
-  const percent = divideRoundHalfUp(Math.round(part / unit) * 100, Math.round(whole / unit));
+  // BigInt has no size limit, so every amount the app accepts is exact. Halves round up:
+  // 100 × part / whole + ½, with everything doubled to stay in whole numbers.
+  const [bigPart, bigWhole] = [BigInt(part), BigInt(whole)];
+  const percent = Number((BigInt(200) * bigPart + bigWhole) / (BigInt(2) * bigWhole));
   if (percent === 0 && part > 0) {
     return 'less than 1%';
   }

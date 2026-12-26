@@ -74,6 +74,14 @@ describe('prepareShareImage', () => {
     expect(imageOf(withSubs(...enormous))?.headline).toBe(headline);
   });
 
+  it.each([
+    ['just under a half', 99_000_000_000_001, '50% is Rocket'],
+    ['exactly a half', 99_000_000_000_000, '51% is Rocket'],
+  ])('rounds an enormous share that is %s correctly', (_name, amount, headline) => {
+    const data = withSubs(sub('Rocket', { amount: 101_000_000_000_000 }), sub('Yacht', { amount }));
+    expect(imageOf(data)?.headline).toBe(headline);
+  });
+
   it('leaves out a subscription that costs nothing', () => {
     const image = imageOf(withSubs(sub('Netflix'), sub('Free plan', { amount: 0 })));
     expect(image?.bubbles.map(({ id }) => id)).toEqual(['Netflix']);
