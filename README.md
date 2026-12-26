@@ -87,6 +87,12 @@ npm test            # run the tests
 npm run typecheck   # TypeScript check
 ```
 
+To install it as its own app on an Android phone, build an APK with [EAS Build](https://docs.expo.dev/build/introduction/) (needs a free Expo account; in your own copy, first remove `owner` and `extra.eas` from `app.json`):
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+
 ## Roadmap
 
 - [x] Subscriptions in Naira and dollars, monthly total, exchange rate
