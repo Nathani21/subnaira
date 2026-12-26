@@ -1,6 +1,5 @@
 import { displayNaira } from './display';
-import { divideRoundHalfUp } from './money';
-import type { Summary } from './summary';
+import type { SubscriptionRow, Summary } from './summary';
 
 /**
  * A share as a whole percentage for people to read. Never says "0%" for something that isn't zero,
@@ -10,8 +9,11 @@ import type { Summary } from './summary';
  * @param whole - Kobo, more than 0.
  * @returns For example "34%", "less than 1%" or "more than 99%".
  */
-function percentText(part: number, whole: number): string {
-  const percent = divideRoundHalfUp(part * 100, whole);
+export function percentText(part: number, whole: number): string {
+  // BigInt has no size limit, so every amount the app accepts is exact. Halves round up:
+  // 100 × part / whole + ½, with everything doubled to stay in whole numbers.
+  const [bigPart, bigWhole] = [BigInt(part), BigInt(whole)];
+  const percent = Number((BigInt(200) * bigPart + bigWhole) / (BigInt(2) * bigWhole));
   if (percent === 0 && part > 0) {
     return 'less than 1%';
   }
@@ -19,6 +21,25 @@ function percentText(part: number, whole: number): string {
     return 'more than 99%';
   }
   return `${percent}%`;
+}
+
+/**
+ * The row with the biggest monthly cost; a tie goes to the name that comes first.
+ *
+ * @param rows - At least one row. An unknown cost counts as zero.
+ * @returns The biggest row.
+ * @throws RangeError if there are no rows.
+ */
+export function biggestRow<Row extends SubscriptionRow>(rows: readonly Row[]): Row {
+  if (rows.length === 0) {
+    throw new RangeError('There must be at least one row');
+  }
+  return rows.reduce((biggest, row) => {
+    const cost = row.monthlyKobo ?? 0;
+    const best = biggest.monthlyKobo ?? 0;
+    const winsTie = cost === best && row.subscription.name.localeCompare(biggest.subscription.name) < 0;
+    return cost > best || winsTie ? row : biggest;
+  });
 }
 
 /**
@@ -56,16 +77,8 @@ export function spendingInsights(summary: Summary): string[] {
     );
   }
 
-  // Biggest monthly cost; a tie goes to the name that comes first.
-  let biggest = priced[0];
-  for (const row of priced) {
-    const cost = row.monthlyKobo ?? 0;
-    const best = biggest.monthlyKobo ?? 0;
-    if (cost > best || (cost === best && row.subscription.name.localeCompare(biggest.subscription.name) < 0)) {
-      biggest = row;
-    }
-  }
   if (priced.length > 1) {
+    const biggest = biggestRow(priced);
     const cost = biggest.monthlyKobo ?? 0;
     insights.push(
       `Biggest: ${biggest.subscription.name}, ${displayNaira(cost)} a month (${percentText(cost, total)}).`,
