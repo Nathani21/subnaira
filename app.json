@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.nathani21.subnaira",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#15803d",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -37,11 +38,29 @@
       "expo-status-bar",
       "@react-native-community/datetimepicker",
       "expo-image",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#15803d"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "126bdb78-8771-4728-ba5b-416bc7418669"
+      }
+    },
+    "owner": "noob-labs"
   }
 }
