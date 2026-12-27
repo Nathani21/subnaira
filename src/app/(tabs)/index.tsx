@@ -146,21 +146,24 @@ function Overview({
               style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
               <ThemedView type="backgroundElement" style={styles.row}>
                 <MonogramBadge name={subscription.name} currency={subscription.currency} />
-                <View style={styles.rowSide}>
-                  <ThemedText>{subscription.name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {freeTrialLabel(subscription, today) ?? chargeLabel(row.daysUntil)}
-                  </ThemedText>
-                </View>
-                <View style={[styles.rowSide, styles.rowRight]}>
-                  <ThemedText>
-                    {displayAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
-                  </ThemedText>
-                  {showMonthly && row.monthlyKobo !== null && (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      ≈ {displayNaira(row.monthlyKobo)} a month
+                {/* Two separate lines, so a long name never narrows the line below it, or the other way round. */}
+                <View style={styles.rowBody}>
+                  <View style={styles.rowLine}>
+                    <ThemedText style={styles.lineStart}>{subscription.name}</ThemedText>
+                    <ThemedText style={styles.lineEnd}>
+                      {displayAmount(subscription.amount, subscription.currency)} {cycleLabel(subscription.cycle)}
                     </ThemedText>
-                  )}
+                  </View>
+                  <View style={styles.rowLine}>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.lineStart}>
+                      {freeTrialLabel(subscription, today) ?? chargeLabel(row.daysUntil)}
+                    </ThemedText>
+                    {showMonthly && row.monthlyKobo !== null && (
+                      <ThemedText type="small" themeColor="textSecondary" style={styles.lineEnd}>
+                        ≈ {displayNaira(row.monthlyKobo)} a month
+                      </ThemedText>
+                    )}
+                  </View>
                 </View>
                 <ThemedText themeColor="textSecondary" style={styles.chevron}>
                   ›
@@ -226,18 +229,27 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     padding: Spacing.three,
     borderRadius: Spacing.three,
     gap: Spacing.three,
   },
-  rowSide: {
-    flexShrink: 1,
+  rowBody: {
+    flex: 1,
     gap: Spacing.half,
   },
-  rowRight: {
-    flexGrow: 1,
-    alignItems: 'flex-end',
+  rowLine: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  // Takes the space the price leaves, so a long name wraps instead of squeezing the price.
+  lineStart: {
+    flex: 1,
+  },
+  // Keeps its natural width. The limit leaves room for the name beside a very long price.
+  lineEnd: {
+    flexShrink: 0,
+    maxWidth: '70%',
+    textAlign: 'right',
   },
   chevron: {
     alignSelf: 'center',
