@@ -1,6 +1,6 @@
 # Subnaira privacy policy
 
-**Last updated:** 28 December 2026
+**Last updated:** 29 December 2026
 
 Subnaira is a subscription tracker made by Noob Labs. This policy covers the Subnaira app for Android.
 
@@ -29,6 +29,7 @@ If you tap Share, Subnaira makes a picture on your phone showing your subscripti
 ## What others may collect
 
 - **Google Play:** if you install Subnaira from Google Play, Google handles information about the install under its own [privacy policy](https://policies.google.com/privacy). Google may also show us general statistics and crash reports about the app. These don't include your subscriptions.
+- **GitHub:** if you download Subnaira from GitHub, or open this page, GitHub handles information about your visit under its own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 - **Email:** if you write to us, we use your email address and message only to reply to you. You can ask us to delete them at any time.
 
 ## Keeping and deleting your data
@@ -50,4 +51,4 @@ If the app starts handling data differently, we'll update this page and the date
 
 ## Contact
 
-Questions about privacy? Write to **luwajiebunoluwa@gmail.com**.
+Questions about privacy? Write to **nooblabs.apps@gmail.com**.
