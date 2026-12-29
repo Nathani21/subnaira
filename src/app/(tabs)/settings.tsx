@@ -1,7 +1,9 @@
+import { openBrowserAsync } from 'expo-web-browser';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppButton } from '@/components/app-button';
 import { ChoiceRow } from '@/components/choice-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,6 +19,9 @@ import {
     reminderTimingText,
     type Settings,
 } from '@/lib/settings';
+
+/** The policy is PRIVACY.md in this repo; the Play Store listing links to the same page. */
+const PRIVACY_POLICY_URL = 'https://github.com/Nathani21/subnaira/blob/main/PRIVACY.md';
 
 const DAY_CHOICES = REMINDER_DAY_OPTIONS.map((days) => ({ value: days, label: daysBeforeLabel(days) }));
 const HOUR_CHOICES = REMINDER_HOUR_OPTIONS.map((hour) => ({ value: hour, label: hourLabel(hour) }));
@@ -46,6 +51,12 @@ export default function SettingsScreen() {
     });
   };
   const ready = state.status !== 'loading';
+
+  const [policyFailed, setPolicyFailed] = useState(false);
+  const openPolicy = () => {
+    setPolicyFailed(false);
+    openBrowserAsync(PRIVACY_POLICY_URL).catch(() => setPolicyFailed(true));
+  };
 
   return (
     <ThemedView style={styles.container}>
@@ -124,6 +135,12 @@ export default function SettingsScreen() {
               Subnaira shows every subscription you pay in Naira, including dollar ones at your exchange rate.
               Everything stays on this phone: no account, no server.
             </ThemedText>
+            <AppButton label="Privacy policy" onPress={openPolicy} />
+            {policyFailed && (
+              <ThemedText type="small" themeColor="error" accessibilityRole="alert">
+                Couldn’t open the page. You can read it at {PRIVACY_POLICY_URL}
+              </ThemedText>
+            )}
           </ThemedView>
         </ScrollView>
       </SafeAreaView>

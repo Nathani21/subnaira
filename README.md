@@ -7,7 +7,7 @@
 
 **Every subscription you pay, in Naira.** A mobile app for people in Nigeria who pay for ChatGPT, iCloud or other services in dollars alongside Netflix, DStv, data plans and the gym in Naira. It converts dollar charges at your exchange rate, shows what everything really costs per month, puts every charge on a calendar, and sends a reminder before upcoming renewals, especially before a free trial turns into a bill.
 
-Built with Expo (React Native + TypeScript) for Android and iPhone from one codebase. Everything stays on the phone: no account, no server.
+Built with Expo (React Native + TypeScript) for Android and iPhone from one codebase. Everything stays on the phone: no account, no server ([privacy policy](PRIVACY.md)).
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Home: monthly total, exchange rate and upcoming charges" width="250" />
