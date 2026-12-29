@@ -23,7 +23,7 @@ Built with Expo (React Native + TypeScript). It runs on Android today; the same 
 
 ## Try it on Android
 
-You need Android 7 or newer.
+You need Android 7 or newer on an ARM device, which covers almost every phone. It won't install on most emulators or on some Chromebooks.
 
 1. On your phone, open the [releases page](https://github.com/Nathani21/subnaira/releases) and download `subnaira.apk` from the newest version (about 28 MB)
 2. Open the file and allow installs from your browser when Android asks. It warns you because the app isn't on the Play Store yet
