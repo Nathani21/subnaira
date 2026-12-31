@@ -5,9 +5,11 @@
 ![Tests](https://github.com/Nathani21/subnaira/actions/workflows/tests.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
+[![Download for Android](https://img.shields.io/badge/Download_for_Android-beta-15803d?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Nathani21/subnaira/releases)
+
 **Every subscription you pay, in Naira.** A mobile app for people in Nigeria who pay for ChatGPT, iCloud or other services in dollars alongside Netflix, DStv, data plans and the gym in Naira. It converts dollar charges at your exchange rate, shows what everything really costs per month, puts every charge on a calendar, and sends a reminder before upcoming renewals, especially before a free trial turns into a bill.
 
-Built with Expo (React Native + TypeScript) for Android and iPhone from one codebase. Everything stays on the phone: no account, no server ([privacy policy](PRIVACY.md)).
+Built with Expo (React Native + TypeScript). It runs on Android today; the same code is meant for iPhone too, but hasn't been tested there yet. Everything stays on the phone: no account, no server ([privacy policy](PRIVACY.md)).
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Home: monthly total, exchange rate and upcoming charges" width="250" />
@@ -18,6 +20,16 @@ Built with Expo (React Native + TypeScript) for Android and iPhone from one code
   <img src="docs/screenshots/add.jpg" alt="Adding a subscription as a free trial" width="250" />
   <img src="docs/screenshots/settings.jpg" alt="Settings: reminder day and time, and the monthly roundup" width="250" />
 </p>
+
+## Try it on Android
+
+You need Android 7 or newer on an ARM device, which covers almost every phone. It won't install on most emulators or on some Chromebooks.
+
+1. On your phone, open the [releases page](https://github.com/Nathani21/subnaira/releases) and download `subnaira.apk` from the newest version (about 28 MB)
+2. Open the file and allow installs from your browser when Android asks. It warns you because the app isn't on the Play Store yet
+3. Add a subscription, or tap **Try demo subscriptions**, and turn on reminders
+
+To update, install a newer version over the old one; your subscriptions stay. Found a problem? Write to nooblabs.apps@gmail.com.
 
 ## Features
 
@@ -87,7 +99,7 @@ npm test            # run the tests
 npm run typecheck   # TypeScript check
 ```
 
-To install it as its own app on an Android phone, build an APK with [EAS Build](https://docs.expo.dev/build/introduction/) (needs a free Expo account; in your own copy, first remove `owner` and `extra.eas` from `app.json`):
+To build your own APK, use [EAS Build](https://docs.expo.dev/build/introduction/) (needs a free Expo account; in your own copy, first remove `owner` and `extra.eas` from `app.json`):
 
 ```bash
 npx eas-cli@latest build --platform android --profile preview
@@ -107,7 +119,9 @@ npx eas-cli@latest build --platform android --profile preview
 - [x] Bubble monograms (instead of service logos)
 - [x] Monogram badges on Home and the Calendar
 - [x] Sharing the bubbles as an image, with percentages instead of amounts
-- [ ] Play Store and App Store release
+- [x] Android beta, installed from GitHub
+- [ ] Play Store release
+- [ ] iPhone version
 
 ## License
 
